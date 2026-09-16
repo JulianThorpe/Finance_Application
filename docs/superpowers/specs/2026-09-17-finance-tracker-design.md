@@ -28,7 +28,9 @@ recurring subscription fee**.
   not in scope for v1.
 
 ## 2. Users & scale
-- **Single user** across up to ~4 devices (2 computers, 2 phones).
+- **Single user** across any number of devices (currently ~4: 2 computers,
+  2 phones — but device count is not fixed; devices are added/removed just by
+  logging in or out, with no configured limit).
 - Low data volume (personal finances): hundreds to low-thousands of
   transactions per year.
 
