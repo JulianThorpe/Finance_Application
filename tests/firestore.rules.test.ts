@@ -37,4 +37,9 @@ describe('firestore rules', () => {
     const db = testEnv.authenticatedContext('alice').firestore();
     await assertFails(getDoc(doc(db, 'users/bob/accounts/b1')));
   });
+
+  it('denies writing another user\'s data', async () => {
+    const db = testEnv.authenticatedContext('alice').firestore();
+    await assertFails(setDoc(doc(db, 'users/bob/accounts/b1'), { name: 'Hijack' }));
+  });
 });

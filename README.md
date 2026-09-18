@@ -1,32 +1,43 @@
-# React + TypeScript + Vite
+# Finance Tracker
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+A private, cross-device personal finance tracker (PWA). Update on any device —
+your computers and phones — and see it everywhere, synced in real time and
+usable offline. No subscription fee.
 
-Currently, two official plugins are available:
+Phase 1 covers accounts, balances, and total net worth. Later phases add
+transactions/spending, budgets, and bills (see `docs/superpowers/plans/`).
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## Tech
 
-## React Compiler
+React + Vite + TypeScript PWA, Firebase (Auth + Firestore + Hosting), Tailwind.
+Firestore provides the real-time cross-device sync and offline support.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Getting started
 
-## Expanding the Oxlint configuration
+1. **Set up Firebase** (free, one-time): follow `docs/setup-firebase.md` to
+   create the project and fill in `.env.local` (copy from `.env.example`).
+2. Install and run:
+   ```bash
+   npm install
+   npm run dev
+   ```
 
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `oxlint-tsgolint` and editing `.oxlintrc.json`:
+## Tests
 
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+```bash
+npm test             # unit + component tests (jsdom)
+npm run test:rules   # Firestore security-rules tests (needs Java for the emulator)
+npm run test:data    # data-layer integration tests (needs Java for the emulator)
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+The emulator-based tests require a JDK on your PATH (Firebase emulator dependency).
+
+## Build & deploy
+
+```bash
+npm run build
+npx firebase deploy --only firestore:rules
+npx firebase deploy --only hosting
+```
+
+See `docs/setup-firebase.md` for the full deploy and account-hardening (2FA) steps.

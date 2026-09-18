@@ -6,6 +6,9 @@ export function isLiability(type: AccountType): boolean {
   return LIABILITY_TYPES.includes(type);
 }
 
+// Phase 1 assumes a single default currency: balances are summed as raw
+// numbers regardless of each account's `currency`. Mixed currencies would
+// produce a meaningless total — revisit when multi-currency support lands.
 export function calculateNetWorth(accounts: Account[]): number {
   return accounts
     .filter((a) => !a.isArchived)

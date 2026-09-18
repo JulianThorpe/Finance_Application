@@ -12,16 +12,32 @@ export default function Dashboard() {
   const { accounts, loading } = useAccounts();
   const [editing, setEditing] = useState<Account | null>(null);
   const [showForm, setShowForm] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   if (!user) return null;
 
   async function handleSubmit(input: AccountInput) {
-    if (editing) await updateAccount(user!.uid, editing.id, input);
-    else await addAccount(user!.uid, input);
-    setEditing(null); setShowForm(false);
+    setError(null);
+    try {
+      if (editing) await updateAccount(user!.uid, editing.id, input);
+      else await addAccount(user!.uid, input);
+      setEditing(null); setShowForm(false);
+    } catch {
+      setError("Couldn't save that account. Please try again.");
+    }
+  }
+
+  async function handleDelete(id: string) {
+    setError(null);
+    try {
+      await deleteAccount(user!.uid, id);
+    } catch {
+      setError("Couldn't delete that account. Please try again.");
+    }
   }
 
   return (
     <div className="flex flex-col gap-6">
+      {error && <p role="alert" className="rounded bg-red-50 p-2 text-sm text-red-600">{error}</p>}
       <NetWorthCard accounts={accounts} />
       <div className="flex items-center justify-between">
         <h2 className="text-lg font-semibold">Accounts</h2>
@@ -36,7 +52,7 @@ export default function Dashboard() {
       {loading ? <p>Loading accounts…</p> : (
         <AccountList accounts={accounts}
                      onEdit={(a) => { setEditing(a); setShowForm(false); }}
-                     onDelete={(id) => deleteAccount(user!.uid, id)} />
+                     onDelete={handleDelete} />
       )}
     </div>
   );
