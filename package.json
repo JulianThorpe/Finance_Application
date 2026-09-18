@@ -10,7 +10,8 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:rules": "firebase emulators:exec --only firestore --project demo-finance \"vitest run --config vitest.rules.config.ts\""
+    "test:rules": "firebase emulators:exec --only firestore --project demo-finance \"vitest run --config vitest.rules.config.ts tests/firestore.rules.test.ts\"",
+    "test:data": "firebase emulators:exec --only firestore --project demo-finance \"vitest run --config vitest.rules.config.ts tests/accounts.data.test.ts\""
   },
   "dependencies": {
     "firebase": "^12.19.0",
