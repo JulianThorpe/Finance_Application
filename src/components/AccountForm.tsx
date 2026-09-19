@@ -10,7 +10,7 @@ export default function AccountForm({
   const [name, setName] = useState(account?.name ?? '');
   const [type, setType] = useState<AccountType>(account?.type ?? 'checking');
   const [balance, setBalance] = useState(String(account?.balance ?? 0));
-  const [currency, setCurrency] = useState(account?.currency ?? 'USD');
+  const [currency, setCurrency] = useState(account?.currency ?? 'AUD');
 
   function submit(e: FormEvent) {
     e.preventDefault();
