@@ -15,6 +15,16 @@ export default function AccountForm({
   const [stmtPaid, setStmtPaid] = useState(String(account?.statementPaid ?? 0));
   const [stmtDueDate, setStmtDueDate] = useState(account?.statementDueDate ?? '');
 
+  // When editing, paid so far is money that left the card, so the balance moves
+  // by the same difference. A new card's typed balance is taken as already current.
+  function changePaid(value: string) {
+    if (account) {
+      const delta = (Number(value) || 0) - (Number(stmtPaid) || 0);
+      setBalance(String(Math.round(((Number(balance) || 0) - delta) * 100) / 100));
+    }
+    setStmtPaid(value);
+  }
+
   // A new due date means a new statement period, so the paid total starts over.
   function changeDueDate(value: string) {
     setStmtDueDate(value);
@@ -56,7 +66,7 @@ export default function AccountForm({
                  onChange={(e) => changeDueDate(e.target.value)} className="rounded border p-2" />
           <label className="text-sm" htmlFor="statementPaid">Paid so far</label>
           <input id="statementPaid" type="number" step="0.01" min="0" value={stmtPaid}
-                 onChange={(e) => setStmtPaid(e.target.value)} className="rounded border p-2" />
+                 onChange={(e) => changePaid(e.target.value)} className="rounded border p-2" />
         </>
       )}
       <div className="flex gap-2">

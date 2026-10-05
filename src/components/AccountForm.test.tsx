@@ -74,3 +74,38 @@ test('clears statement fields when the account is not credit', async () => {
     statementAmount: null, statementPaid: null, statementDueDate: null,
   }));
 });
+
+test('raising paid so far lowers the balance by the difference', async () => {
+  const onSubmit = vi.fn();
+  render(<AccountForm account={visa} onSubmit={onSubmit} />);
+  await userEvent.clear(screen.getByLabelText(/paid so far/i));
+  await userEvent.type(screen.getByLabelText(/paid so far/i), '650');
+  expect(screen.getByLabelText(/balance/i)).toHaveValue(1000);
+  await userEvent.click(screen.getByRole('button', { name: /save/i }));
+  expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ statementPaid: 650, balance: 1000 }));
+});
+
+test('lowering paid so far puts the difference back on the balance', async () => {
+  render(<AccountForm account={visa} onSubmit={vi.fn()} />);
+  await userEvent.clear(screen.getByLabelText(/paid so far/i));
+  await userEvent.type(screen.getByLabelText(/paid so far/i), '400.5');
+  expect(screen.getByLabelText(/balance/i)).toHaveValue(1249.5);
+});
+
+test('a due date change resets paid so far without changing the balance', async () => {
+  render(<AccountForm account={visa} onSubmit={vi.fn()} />);
+  await userEvent.clear(screen.getByLabelText(/due date/i));
+  await userEvent.type(screen.getByLabelText(/due date/i), '2026-11-12');
+  expect(screen.getByLabelText(/paid so far/i)).toHaveValue(0);
+  expect(screen.getByLabelText(/balance/i)).toHaveValue(1200);
+});
+
+test('paid so far does not adjust the balance when adding a new card', async () => {
+  render(<AccountForm onSubmit={vi.fn()} />);
+  await userEvent.selectOptions(screen.getByLabelText(/type/i), 'credit');
+  await userEvent.clear(screen.getByLabelText(/balance/i));
+  await userEvent.type(screen.getByLabelText(/balance/i), '500');
+  await userEvent.clear(screen.getByLabelText(/paid so far/i));
+  await userEvent.type(screen.getByLabelText(/paid so far/i), '100');
+  expect(screen.getByLabelText(/balance/i)).toHaveValue(500);
+});
