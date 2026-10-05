@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { vi } from 'vitest';
 import AccountForm from './AccountForm';
+import type { Account } from '../types/models';
 
 test('submits typed account values', async () => {
   const onSubmit = vi.fn();
@@ -14,4 +15,62 @@ test('submits typed account values', async () => {
   expect(onSubmit).toHaveBeenCalledWith(
     expect.objectContaining({ name: 'Wallet', type: 'cash', balance: 42, isArchived: false }),
   );
+});
+
+test('shows statement fields only for credit accounts', async () => {
+  render(<AccountForm onSubmit={vi.fn()} />);
+  expect(screen.queryByLabelText(/statement amount/i)).not.toBeInTheDocument();
+  await userEvent.selectOptions(screen.getByLabelText(/type/i), 'credit');
+  expect(screen.getByLabelText(/statement amount/i)).toBeInTheDocument();
+  expect(screen.getByLabelText(/due date/i)).toBeInTheDocument();
+  expect(screen.getByLabelText(/paid so far/i)).toBeInTheDocument();
+});
+
+test('submits statement values for a credit card', async () => {
+  const onSubmit = vi.fn();
+  render(<AccountForm onSubmit={onSubmit} />);
+  await userEvent.type(screen.getByLabelText(/name/i), 'Visa');
+  await userEvent.selectOptions(screen.getByLabelText(/type/i), 'credit');
+  await userEvent.type(screen.getByLabelText(/statement amount/i), '800');
+  await userEvent.type(screen.getByLabelText(/due date/i), '2026-10-12');
+  await userEvent.click(screen.getByRole('button', { name: /save/i }));
+  expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({
+    statementAmount: 800, statementPaid: 0, statementDueDate: '2026-10-12',
+  }));
+});
+
+const visa: Account = {
+  id: 'v', name: 'Visa', type: 'credit', balance: 1200, currency: 'AUD', isArchived: false, updatedAt: 0,
+  statementAmount: 800, statementPaid: 450, statementDueDate: '2026-10-12',
+};
+
+test('changing the due date starts a new period with paid reset to 0', async () => {
+  const onSubmit = vi.fn();
+  render(<AccountForm account={visa} onSubmit={onSubmit} />);
+  expect(screen.getByLabelText(/paid so far/i)).toHaveValue(450);
+  await userEvent.clear(screen.getByLabelText(/due date/i));
+  await userEvent.type(screen.getByLabelText(/due date/i), '2026-11-12');
+  await userEvent.clear(screen.getByLabelText(/statement amount/i));
+  await userEvent.type(screen.getByLabelText(/statement amount/i), '650');
+  await userEvent.click(screen.getByRole('button', { name: /save/i }));
+  expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({
+    statementAmount: 650, statementPaid: 0, statementDueDate: '2026-11-12',
+  }));
+});
+
+test('editing without touching the due date keeps the paid total', async () => {
+  const onSubmit = vi.fn();
+  render(<AccountForm account={visa} onSubmit={onSubmit} />);
+  await userEvent.click(screen.getByRole('button', { name: /save/i }));
+  expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ statementPaid: 450 }));
+});
+
+test('clears statement fields when the account is not credit', async () => {
+  const onSubmit = vi.fn();
+  render(<AccountForm account={visa} onSubmit={onSubmit} />);
+  await userEvent.selectOptions(screen.getByLabelText(/type/i), 'loan');
+  await userEvent.click(screen.getByRole('button', { name: /save/i }));
+  expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({
+    statementAmount: null, statementPaid: null, statementDueDate: null,
+  }));
 });
