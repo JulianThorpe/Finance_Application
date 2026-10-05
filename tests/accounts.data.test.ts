@@ -5,7 +5,7 @@ import {
   type RulesTestEnvironment,
 } from '@firebase/rules-unit-testing';
 import type { Firestore } from 'firebase/firestore';
-import { addAccount, updateAccount, deleteAccount, subscribeAccounts } from '../src/data/accounts';
+import { addAccount, updateAccount, deleteAccount, subscribeAccounts, recordStatementPayment } from '../src/data/accounts';
 import type { Account } from '../src/types/models';
 
 const UID = 'user-1';
@@ -61,6 +61,22 @@ describe('accounts data layer', () => {
     expect(afterUpdate.balance).toBe(50);
     await deleteAccount(UID, id, db);
     await waitFor(() => (latest.find((a) => a.id === id) ? undefined : true));
+    unsub();
+  });
+
+  it('records a statement payment: adds to paid total and lowers the balance', async () => {
+    const id = await addAccount(UID, {
+      name: 'Visa', type: 'credit', balance: 1200, currency: 'AUD', isArchived: false,
+      statementAmount: 800, statementPaid: 100, statementDueDate: '2026-10-12',
+    }, db);
+    let latest: Account[] = [];
+    const unsub = subscribeAccounts(UID, (a) => { latest = a; }, db);
+    await waitFor(() => latest.find((a) => a.id === id));
+    await recordStatementPayment(UID, id, 200, db);
+    await recordStatementPayment(UID, id, 50.5, db);
+    const after = await waitFor(() => latest.find((a) => a.id === id && a.statementPaid === 350.5));
+    expect(after.balance).toBe(949.5);
+    expect(after.statementAmount).toBe(800);
     unsub();
   });
 });

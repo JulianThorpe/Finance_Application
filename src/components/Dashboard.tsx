@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useAuth } from '../auth/useAuth';
 import { useAccounts } from '../hooks/useAccounts';
-import { addAccount, updateAccount, deleteAccount, type AccountInput } from '../data/accounts';
+import { addAccount, updateAccount, deleteAccount, recordStatementPayment, type AccountInput } from '../data/accounts';
 import type { Account } from '../types/models';
 import NetWorthCard from './NetWorthCard';
 import AccountList from './AccountList';
@@ -35,6 +35,15 @@ export default function Dashboard() {
     }
   }
 
+  async function handlePayment(id: string, amount: number) {
+    setError(null);
+    try {
+      await recordStatementPayment(user!.uid, id, amount);
+    } catch {
+      setError("Couldn't record that payment. Please try again.");
+    }
+  }
+
   return (
     <div className="flex flex-col gap-6">
       {error && <p role="alert" className="rounded bg-red-50 p-2 text-sm text-red-600">{error}</p>}
@@ -52,7 +61,8 @@ export default function Dashboard() {
       {loading ? <p>Loading accounts…</p> : (
         <AccountList accounts={accounts}
                      onEdit={(a) => { setEditing(a); setShowForm(false); }}
-                     onDelete={handleDelete} />
+                     onDelete={handleDelete}
+                     onPayment={handlePayment} />
       )}
     </div>
   );
