@@ -37,8 +37,10 @@ export default function Dashboard() {
 
   async function handlePayment(id: string, amount: number) {
     setError(null);
+    const account = accounts.find((a) => a.id === id);
+    if (!account) return;
     try {
-      await recordStatementPayment(user!.uid, id, amount);
+      await recordStatementPayment(user!.uid, id, amount, account.balance);
     } catch {
       setError("Couldn't record that payment. Please try again.");
     }

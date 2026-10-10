@@ -6,7 +6,9 @@ import {
 } from '@firebase/rules-unit-testing';
 import type { Firestore } from 'firebase/firestore';
 import { addAccount, updateAccount, deleteAccount, subscribeAccounts, recordStatementPayment } from '../src/data/accounts';
-import type { Account } from '../src/types/models';
+import { getDocs, doc, writeBatch } from 'firebase/firestore';
+import { historyCollection } from '../src/data/history';
+import type { Account, BalanceSnapshot } from '../src/types/models';
 
 const UID = 'user-1';
 let testEnv: RulesTestEnvironment;
@@ -72,11 +74,61 @@ describe('accounts data layer', () => {
     let latest: Account[] = [];
     const unsub = subscribeAccounts(UID, (a) => { latest = a; }, db);
     await waitFor(() => latest.find((a) => a.id === id));
-    await recordStatementPayment(UID, id, 200, db);
-    await recordStatementPayment(UID, id, 50.5, db);
+    await recordStatementPayment(UID, id, 200, 1200, db);
+    await recordStatementPayment(UID, id, 50.5, 1000, db);
     const after = await waitFor(() => latest.find((a) => a.id === id && a.statementPaid === 350.5));
     expect(after.balance).toBe(949.5);
     expect(after.statementAmount).toBe(800);
     unsub();
+  });
+});
+
+async function history(id: string): Promise<BalanceSnapshot[]> {
+  const snap = await getDocs(historyCollection(UID, id, db));
+  return snap.docs.map((d) => d.data() as BalanceSnapshot).sort((a, b) => a.date.localeCompare(b.date));
+}
+
+const base = { name: 'Savings', type: 'savings' as const, balance: 100, currency: 'AUD', isArchived: false };
+
+describe('balance history', () => {
+  it("adding an account records today's snapshot", async () => {
+    const id = await addAccount(UID, base, db, '2026-10-01');
+    expect(await history(id)).toEqual([{ date: '2026-10-01', balance: 100 }]);
+  });
+
+  it("a balance edit writes/overwrites today's snapshot", async () => {
+    const id = await addAccount(UID, base, db, '2026-10-01');
+    await updateAccount(UID, id, { balance: 150 }, db, '2026-10-02');
+    await updateAccount(UID, id, { balance: 175 }, db, '2026-10-02');
+    expect(await history(id)).toEqual([
+      { date: '2026-10-01', balance: 100 }, { date: '2026-10-02', balance: 175 },
+    ]);
+  });
+
+  it('a non-balance edit writes no snapshot', async () => {
+    const id = await addAccount(UID, base, db, '2026-10-01');
+    await updateAccount(UID, id, { name: 'Renamed' }, db, '2026-10-02');
+    expect(await history(id)).toHaveLength(1);
+  });
+
+  it('a payment snapshot is current balance minus payment, rounded to cents', async () => {
+    const id = await addAccount(UID, { ...base, type: 'credit', balance: 1000.3 }, db, '2026-10-01');
+    await recordStatementPayment(UID, id, 0.1, 1000.3, db, '2026-10-03');
+    expect((await history(id))[1]).toEqual({ date: '2026-10-03', balance: 1000.2 });
+  });
+
+  it('deleting an account removes all history, even past one batch', async () => {
+    const id = await addAccount(UID, base, db, '2026-10-01');
+    for (let chunk = 0; chunk < 2; chunk++) {
+      const batch = writeBatch(db);
+      for (let i = 0; i < 300; i++) {
+        const date = `20${10 + chunk}-01-${String(i).padStart(3, '0')}`; // unique ids
+        batch.set(doc(historyCollection(UID, id, db), date), { date, balance: i });
+      }
+      await batch.commit();
+    }
+    expect((await history(id)).length).toBe(601);
+    await deleteAccount(UID, id, db);
+    expect(await history(id)).toEqual([]);
   });
 });

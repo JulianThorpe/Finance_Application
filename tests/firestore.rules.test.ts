@@ -42,4 +42,18 @@ describe('firestore rules', () => {
     const db = testEnv.authenticatedContext('alice').firestore();
     await assertFails(setDoc(doc(db, 'users/bob/accounts/b1'), { name: 'Hijack' }));
   });
+
+  it("denies reading or writing another user's balance history", async () => {
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), 'users/bob/accounts/b1/history/2026-10-01'), { date: '2026-10-01', balance: 1 });
+    });
+    const db = testEnv.authenticatedContext('alice').firestore();
+    await assertFails(getDoc(doc(db, 'users/bob/accounts/b1/history/2026-10-01')));
+    await assertFails(setDoc(doc(db, 'users/bob/accounts/b1/history/2026-10-02'), { date: '2026-10-02', balance: 2 }));
+  });
+
+  it('allows a user to write their own balance history', async () => {
+    const db = testEnv.authenticatedContext('alice').firestore();
+    await assertSucceeds(setDoc(doc(db, 'users/alice/accounts/a1/history/2026-10-01'), { date: '2026-10-01', balance: 1 }));
+  });
 });
