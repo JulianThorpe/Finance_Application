@@ -6,6 +6,7 @@ import type { Account } from '../types/models';
 import NetWorthCard from './NetWorthCard';
 import AccountList from './AccountList';
 import AccountForm from './AccountForm';
+import AccountHistoryPanel from './AccountHistoryPanel';
 
 export default function Dashboard() {
   const { user } = useAuth();
@@ -18,8 +19,11 @@ export default function Dashboard() {
   async function handleSubmit(input: AccountInput) {
     setError(null);
     try {
-      if (editing) await updateAccount(user!.uid, editing.id, input);
-      else await addAccount(user!.uid, input);
+      if (editing) {
+        // Leave an unchanged balance out so renames don't write a history snapshot.
+        const { balance, ...rest } = input;
+        await updateAccount(user!.uid, editing.id, balance === editing.balance ? rest : input);
+      } else await addAccount(user!.uid, input);
       setEditing(null); setShowForm(false);
     } catch {
       setError("Couldn't save that account. Please try again.");
@@ -37,8 +41,10 @@ export default function Dashboard() {
 
   async function handlePayment(id: string, amount: number) {
     setError(null);
+    const account = accounts.find((a) => a.id === id);
+    if (!account) return;
     try {
-      await recordStatementPayment(user!.uid, id, amount);
+      await recordStatementPayment(user!.uid, id, amount, account.balance);
     } catch {
       setError("Couldn't record that payment. Please try again.");
     }
@@ -62,7 +68,8 @@ export default function Dashboard() {
         <AccountList accounts={accounts}
                      onEdit={(a) => { setEditing(a); setShowForm(false); }}
                      onDelete={handleDelete}
-                     onPayment={handlePayment} />
+                     onPayment={handlePayment}
+                     renderHistory={(a) => <AccountHistoryPanel uid={user.uid} account={a} />} />
       )}
     </div>
   );

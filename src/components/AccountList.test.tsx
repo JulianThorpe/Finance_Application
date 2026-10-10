@@ -63,3 +63,24 @@ test('ignores a zero or empty payment', async () => {
   await userEvent.click(screen.getByRole('button', { name: /add payment to visa/i }));
   expect(onPayment).not.toHaveBeenCalled();
 });
+
+test('clicking an account name toggles its history dropdown', async () => {
+  render(<AccountList accounts={accounts} onEdit={vi.fn()} onDelete={vi.fn()}
+                      renderHistory={(a) => <p>History for {a.name}</p>} />);
+  const toggle = screen.getByRole('button', { name: 'Checking' });
+  expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  expect(screen.queryByText('History for Checking')).not.toBeInTheDocument();
+  await userEvent.click(toggle);
+  expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  expect(screen.getByText('History for Checking')).toBeInTheDocument();
+  await userEvent.click(toggle);
+  expect(screen.queryByText('History for Checking')).not.toBeInTheDocument();
+});
+
+test('edit and delete do not toggle the dropdown', async () => {
+  render(<AccountList accounts={accounts} onEdit={vi.fn()} onDelete={vi.fn()}
+                      renderHistory={(a) => <p>History for {a.name}</p>} />);
+  await userEvent.click(screen.getByRole('button', { name: /edit checking/i }));
+  await userEvent.click(screen.getByRole('button', { name: /delete checking/i }));
+  expect(screen.queryByText('History for Checking')).not.toBeInTheDocument();
+});
