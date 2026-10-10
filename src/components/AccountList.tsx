@@ -2,14 +2,7 @@ import { useState, type FormEvent } from 'react';
 import type { Account } from '../types/models';
 import { isLiability } from '../lib/networth';
 import { statementStatus } from '../lib/statement';
-
-function localToday(): string {
-  return new Date().toLocaleDateString('en-CA'); // YYYY-MM-DD in local time
-}
-
-function formatDue(iso: string): string {
-  return new Date(`${iso}T00:00:00`).toLocaleDateString('en-AU', { day: 'numeric', month: 'short' });
-}
+import { localToday, formatShortDate } from '../lib/dates';
 
 function StatementLine({ account, today, onPayment }: { account: Account; today: string; onPayment: (id: string, amount: number) => void }) {
   const [payment, setPayment] = useState('');
@@ -32,7 +25,7 @@ function StatementLine({ account, today, onPayment }: { account: Account; today:
       <p className={`text-xs ${s.overdue ? 'font-medium text-red-600' : 'text-gray-600'}`}>
         {s.overdue && 'Overdue · '}
         Paid {c} {s.paid.toFixed(2)} of {s.amount.toFixed(2)} · {c} {s.remaining.toFixed(2)} left
-        {s.dueDate && ` · due ${formatDue(s.dueDate)}`}
+        {s.dueDate && ` · due ${formatShortDate(s.dueDate)}`}
       </p>
       <form onSubmit={submit} className="flex gap-1">
         <input type="number" step="0.01" min="0" value={payment} placeholder="Amount paid"

@@ -14,3 +14,8 @@ export interface Account {
   statementPaid?: number | null;     // running total paid toward it
   statementDueDate?: string | null;  // ISO "YYYY-MM-DD"
 }
+
+export interface BalanceSnapshot {
+  date: string;    // local "YYYY-MM-DD"; also the document id
+  balance: number; // same non-negative magnitude convention as Account.balance
+}
