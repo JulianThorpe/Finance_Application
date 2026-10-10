@@ -29,9 +29,11 @@ export default function AccountHistoryPanel({ uid, account, today = localToday()
   useEffect(() => { balance.current = account.balance; }, [account.balance]);
 
   // Accounts created before history existed get today's balance as their starting point.
-  useEffect(() => subscribeHistory(uid, account.id, (s) => {
+  // Only trust an empty result confirmed by the server with nothing pending locally:
+  // an offline cache may just not hold the history, and a pending delete empties it on purpose.
+  useEffect(() => subscribeHistory(uid, account.id, (s, meta) => {
     setSnapshots(s);
-    if (s.length === 0 && !seeded.current) {
+    if (s.length === 0 && !meta.fromCache && !meta.hasPendingWrites && !seeded.current) {
       seeded.current = true;
       seedSnapshot(uid, account.id, balance.current, today).catch(() => { seeded.current = false; });
     }

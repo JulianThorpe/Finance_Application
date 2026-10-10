@@ -55,17 +55,18 @@ export async function recordStatementPayment(
 }
 
 export async function deleteAccount(uid: string, id: string, database: Firestore = defaultDb): Promise<void> {
-  // Firestore doesn't cascade deletes, so remove the account's history first.
+  // Firestore doesn't cascade deletes, so the account's history is removed too.
+  // The account goes in the first batch and all batches are committed together:
+  // commits only resolve on server ack, so awaiting each in turn would stall offline.
   const history = await getDocs(historyCollection(uid, id, database));
-  const refs = history.docs.map((d) => d.ref);
+  const refs = [accountRef(uid, id, database), ...history.docs.map((d) => d.ref)];
+  const commits = [];
   for (let i = 0; i < refs.length; i += BATCH_LIMIT) {
     const batch = writeBatch(database);
     refs.slice(i, i + BATCH_LIMIT).forEach((r) => batch.delete(r));
-    await batch.commit();
+    commits.push(batch.commit());
   }
-  const batch = writeBatch(database);
-  batch.delete(accountRef(uid, id, database));
-  await batch.commit();
+  await Promise.all(commits);
 }
 
 export function subscribeAccounts(uid: string, cb: (accounts: Account[]) => void, database: Firestore = defaultDb): () => void {

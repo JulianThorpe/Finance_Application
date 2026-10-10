@@ -12,8 +12,10 @@ const TODAY = '2026-10-10';
 const acct = (over: Partial<Account> = {}): Account => ({
   id: 'a1', name: 'Savings', type: 'savings', balance: 1210, currency: 'AUD', isArchived: false, updatedAt: 0, ...over,
 });
-function withHistory(h: BalanceSnapshot[]) {
-  (subscribeHistory as Mock).mockImplementation((_u, _id, cb: (s: BalanceSnapshot[]) => void) => { cb(h); return () => {}; });
+type Meta = { fromCache: boolean; hasPendingWrites: boolean };
+const SERVER: Meta = { fromCache: false, hasPendingWrites: false };
+function withHistory(h: BalanceSnapshot[], meta: Meta = SERVER) {
+  (subscribeHistory as Mock).mockImplementation((_u, _id, cb: (s: BalanceSnapshot[], m: Meta) => void) => { cb(h, meta); return () => {}; });
 }
 const s = (date: string, balance: number) => ({ date, balance });
 
@@ -67,4 +69,13 @@ test('empty history seeds today from the current balance once', () => {
   render(<AccountHistoryPanel uid="u" account={acct({ balance: 42 })} today={TODAY} />);
   expect(seedSnapshot).toHaveBeenCalledTimes(1);
   expect(seedSnapshot).toHaveBeenCalledWith('u', 'a1', 42, TODAY);
+});
+
+test('does not seed from an offline cache or while local deletes are pending', () => {
+  withHistory([], { fromCache: true, hasPendingWrites: false });
+  const { unmount } = render(<AccountHistoryPanel uid="u" account={acct()} today={TODAY} />);
+  unmount();
+  withHistory([], { fromCache: false, hasPendingWrites: true });
+  render(<AccountHistoryPanel uid="u" account={acct()} today={TODAY} />);
+  expect(seedSnapshot).not.toHaveBeenCalled();
 });

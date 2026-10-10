@@ -51,7 +51,7 @@ export default function BalanceChart({ series, tone, currency, label }: {
   return (
     <div className="text-xs text-gray-500">
       <p>{money(max)}</p>
-      <div data-testid="chart-area" className="relative h-28 w-full touch-none"
+      <div data-testid="chart-area" className="relative h-28 w-full touch-pan-y"
            onPointerMove={onMove} onPointerDown={onMove} onPointerLeave={() => setActive(null)}>
         <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="h-full w-full" role="img" aria-label={label}>
           <path d={area} className={c.fill} fillOpacity={0.1} stroke="none" />

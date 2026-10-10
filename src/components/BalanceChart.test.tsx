@@ -24,3 +24,8 @@ test('shows the step value under the pointer', () => {
   fireEvent.pointerLeave(area);
   expect(screen.queryByRole('status')).not.toBeInTheDocument();
 });
+
+test('lets vertical swipes scroll the page on touch screens', () => {
+  render(<BalanceChart series={series} tone="good" currency="AUD" label="chart" />);
+  expect(screen.getByTestId('chart-area')).toHaveClass('touch-pan-y');
+});

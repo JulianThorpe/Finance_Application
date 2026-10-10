@@ -6,7 +6,8 @@ import {
 } from '@firebase/rules-unit-testing';
 import type { Firestore } from 'firebase/firestore';
 import { addAccount, updateAccount, deleteAccount, subscribeAccounts, recordStatementPayment } from '../src/data/accounts';
-import { getDocs, doc, writeBatch } from 'firebase/firestore';
+import { getDocs, doc, writeBatch, disableNetwork, enableNetwork } from 'firebase/firestore';
+import { subscribeHistory } from '../src/data/history';
 import { historyCollection } from '../src/data/history';
 import type { Account, BalanceSnapshot } from '../src/types/models';
 
@@ -130,5 +131,21 @@ describe('balance history', () => {
     expect((await history(id)).length).toBe(601);
     await deleteAccount(UID, id, db);
     expect(await history(id)).toEqual([]);
+  });
+
+  it('deleting offline removes the account from the local view immediately', async () => {
+    const id = await addAccount(UID, base, db, '2026-10-01');
+    let latest: Account[] = [];
+    const unsubA = subscribeAccounts(UID, (a) => { latest = a; }, db);
+    let hist: BalanceSnapshot[] = [];
+    const unsubH = subscribeHistory(UID, id, (s) => { hist = s; }, db);
+    await waitFor(() => latest.find((a) => a.id === id));
+    await waitFor(() => (hist.length === 1 ? true : undefined));
+    await disableNetwork(db);
+    const pending = deleteAccount(UID, id, db);
+    await waitFor(() => (latest.find((a) => a.id === id) ? undefined : true));
+    await enableNetwork(db);
+    await pending;
+    unsubA(); unsubH();
   });
 });
