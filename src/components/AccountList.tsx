@@ -80,7 +80,7 @@ export default function AccountList({
                 <button onClick={() => onDelete(a.id)} className="text-sm text-red-600" aria-label={`Delete ${a.name}`}>Delete</button>
               </div>
             </div>
-            {open && <div id={`history-${a.id}`} className="mt-3">{renderHistory?.(a)}</div>}
+            <div id={`history-${a.id}`} hidden={!open} className="mt-3">{open && renderHistory?.(a)}</div>
           </li>
         );
       })}

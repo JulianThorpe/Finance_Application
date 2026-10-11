@@ -84,3 +84,12 @@ test('edit and delete do not toggle the dropdown', async () => {
   await userEvent.click(screen.getByRole('button', { name: /delete checking/i }));
   expect(screen.queryByText('History for Checking')).not.toBeInTheDocument();
 });
+
+test('the dropdown region exists while collapsed so aria-controls resolves', () => {
+  render(<AccountList accounts={accounts} onEdit={vi.fn()} onDelete={vi.fn()}
+                      renderHistory={(a) => <p>History for {a.name}</p>} />);
+  const id = screen.getByRole('button', { name: 'Checking' }).getAttribute('aria-controls')!;
+  const region = document.getElementById(id);
+  expect(region).not.toBeNull();
+  expect(region).not.toBeVisible();
+});
