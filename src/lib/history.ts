@@ -45,26 +45,38 @@ export function baselineSnapshot(snapshots: BalanceSnapshot[], start: string | n
   return base ?? snapshots[0];
 }
 
-export function summarize(snapshots: BalanceSnapshot[], range: Range, today: string, liability: boolean): Summary | null {
-  const base = baselineSnapshot(snapshots, rangeStart(range, today));
-  if (!base) return null;
-  const end = snapshots[snapshots.length - 1].balance;
+// Snapshots dated after today (another device's clock or time zone) are ignored, and the
+// live balance, when given, is today's value so the headline matches the account row.
+function upToToday(snapshots: BalanceSnapshot[], today: string, current?: number): BalanceSnapshot[] {
+  const hist = snapshots.filter((s) => s.date <= today);
+  if (current === undefined) return hist;
+  if (hist.length > 0 && hist[hist.length - 1].date === today) hist.pop();
+  return [...hist, { date: today, balance: current }];
+}
+
+export function summarize(snapshots: BalanceSnapshot[], range: Range, today: string, liability: boolean, current?: number): Summary | null {
+  const recorded = snapshots.filter((s) => s.date <= today);
+  if (recorded.length === 0) return null;
+  const hist = upToToday(snapshots, today, current);
+  const base = baselineSnapshot(hist, rangeStart(range, today))!;
+  const end = hist[hist.length - 1].balance;
   const delta = roundCents(end - base.balance);
   const pct = base.balance === 0 ? null : (delta / base.balance) * 100;
   const displayPct = pct === null ? null : (liability ? -pct : pct) || 0; // `|| 0` drops -0
   const improved = liability ? delta < 0 : delta > 0;
   const tone: Tone = delta === 0 ? 'neutral' : improved ? 'good' : 'bad';
-  return { start: base.balance, end, delta, pct, displayPct, tone, since: snapshots[0].date, points: snapshots.length };
+  return { start: base.balance, end, delta, pct, displayPct, tone, since: hist[0].date, points: recorded.length };
 }
 
 // Points for a step-after line: baseline pinned at range start, each change, last value held to today.
-export function stepSeries(snapshots: BalanceSnapshot[], range: Range, today: string): BalanceSnapshot[] {
+export function stepSeries(snapshots: BalanceSnapshot[], range: Range, today: string, current?: number): BalanceSnapshot[] {
+  if (!snapshots.some((s) => s.date <= today)) return [];
+  const hist = upToToday(snapshots, today, current);
   const start = rangeStart(range, today);
-  const base = baselineSnapshot(snapshots, start);
-  if (!base) return [];
+  const base = baselineSnapshot(hist, start)!;
   const points: BalanceSnapshot[] = [];
   if (start !== null && base.date <= start) points.push({ date: start, balance: base.balance });
-  points.push(...snapshots.filter((s) => start === null || s.date > start));
+  points.push(...hist.filter((s) => start === null || s.date > start));
   const last = points[points.length - 1];
   if (last.date < today) points.push({ date: today, balance: last.balance });
   return points;

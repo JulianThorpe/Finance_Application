@@ -86,3 +86,22 @@ test('seeds on the day the current balance was last set, not today', () => {
   render(<AccountHistoryPanel uid="u" account={acct({ balance: 42, updatedAt })} today={TODAY} />);
   expect(seedSnapshot).toHaveBeenCalledWith('u', 'a1', 42, '2026-10-03');
 });
+
+test('headline follows the live account balance', () => {
+  withHistory([s('2026-10-01', 1000)]);
+  render(<AccountHistoryPanel uid="u" account={acct({ balance: 1100 })} today={TODAY} />);
+  expect(screen.getByText('+10.0%')).toBeInTheDocument();
+});
+
+test('shows an error instead of loading forever when history fails to load', () => {
+  (subscribeHistory as Mock).mockImplementation((_u, _id, _cb, _db, onError: (e: Error) => void) => { onError(new Error('denied')); return () => {}; });
+  render(<AccountHistoryPanel uid="u" account={acct()} today={TODAY} />);
+  expect(screen.getByText(/couldn't load history/i)).toBeInTheDocument();
+  expect(screen.queryByText(/loading/i)).not.toBeInTheDocument();
+});
+
+test('a tiny move reads <0.1% rather than 0.0%', () => {
+  withHistory([s('2026-08-01', 100000), s('2026-10-01', 100020)]);
+  render(<AccountHistoryPanel uid="u" account={acct({ balance: 100020 })} today={TODAY} />);
+  expect(screen.getByText('+<0.1%')).toHaveClass('text-green-700');
+});

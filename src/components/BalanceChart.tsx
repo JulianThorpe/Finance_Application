@@ -1,4 +1,4 @@
-import { useState, type PointerEvent } from 'react';
+import { useState, type KeyboardEvent, type PointerEvent } from 'react';
 import type { BalanceSnapshot } from '../types/models';
 import type { Tone } from '../lib/history';
 import { formatShortDate } from '../lib/dates';
@@ -44,6 +44,15 @@ export default function BalanceChart({ series, tone, currency, label }: {
     setActive(i);
   }
 
+  function onKey(e: KeyboardEvent<HTMLDivElement>) {
+    const last = series.length - 1;
+    if (e.key === 'ArrowRight') setActive((i) => (i === null ? 0 : Math.min(i + 1, last)));
+    else if (e.key === 'ArrowLeft') setActive((i) => (i === null ? last : Math.max(i - 1, 0)));
+    else if (e.key === 'Escape') setActive(null);
+    else return;
+    e.preventDefault();
+  }
+
   const c = TONE_CLASSES[tone];
   const money = (b: number) => `${currency} ${b.toFixed(2)}`;
   const activeX = active === null ? 0 : (xs[active] / W) * 100;
@@ -51,8 +60,10 @@ export default function BalanceChart({ series, tone, currency, label }: {
   return (
     <div className="text-xs text-gray-500">
       <p>{money(max)}</p>
-      <div data-testid="chart-area" className="relative h-28 w-full touch-pan-y"
-           onPointerMove={onMove} onPointerDown={onMove} onPointerLeave={() => setActive(null)}>
+      <div data-testid="chart-area" tabIndex={0} aria-label={`${label}. Use left and right arrow keys to read values.`}
+           className="relative h-28 w-full touch-pan-y rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+           onPointerMove={onMove} onPointerDown={onMove} onPointerLeave={() => setActive(null)}
+           onKeyDown={onKey} onBlur={() => setActive(null)}>
         <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="h-full w-full" role="img" aria-label={label}>
           <path d={area} className={c.fill} fillOpacity={0.1} stroke="none" />
           <path d={line} className={c.stroke} fill="none" strokeWidth={2} vectorEffect="non-scaling-stroke" />
@@ -60,13 +71,17 @@ export default function BalanceChart({ series, tone, currency, label }: {
         {active !== null && (
           <>
             <span className="pointer-events-none absolute inset-y-0 w-px bg-gray-400" style={{ left: `${activeX}%` }} />
-            <span role="status"
+            <span aria-hidden="true"
                   className="pointer-events-none absolute top-0 whitespace-nowrap rounded bg-gray-900 px-2 py-1 text-white"
                   style={activeX > 50 ? { right: `${100 - activeX}%` } : { left: `${activeX}%` }}>
               {formatShortDate(series[active].date)} · {money(series[active].balance)}
             </span>
           </>
         )}
+        {/* Persistent live region: announces only when the selected point changes. */}
+        <span role="status" className="sr-only">
+          {active !== null && `${formatShortDate(series[active].date)} · ${money(series[active].balance)}`}
+        </span>
       </div>
       {max !== min && <p>{money(min)}</p>}
       <div className="mt-1 flex justify-between">

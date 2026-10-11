@@ -99,3 +99,21 @@ describe('stepSeries', () => {
 });
 
 it('roundCents removes float noise', () => expect(roundCents(1200 - 200 - 50.5 - 0.1 - 0.2)).toBe(949.2));
+
+describe('live balance and future-dated snapshots', () => {
+  it('summarize uses the live balance as the latest value', () => {
+    const r = summarize([s('2026-10-01', 1000)], 'All', TODAY, false, 1100)!;
+    expect(r.end).toBe(1100);
+    expect(r.delta).toBe(100);
+    expect(r.points).toBe(1);
+  });
+  it('ignores snapshots dated after today', () => {
+    const r = summarize([s('2026-10-01', 1000), s('2026-10-12', 5000)], 'All', TODAY, false)!;
+    expect(r.end).toBe(1000);
+    expect(r.points).toBe(1);
+  });
+  it('stepSeries ends at the live balance today', () => {
+    expect(stepSeries([s('2026-09-01', 100)], 'All', TODAY, 150)).toEqual([s('2026-09-01', 100), s('2026-10-10', 150)]);
+    expect(stepSeries([s('2026-10-10', 100)], 'All', TODAY, 150)).toEqual([s('2026-10-10', 150)]);
+  });
+});
