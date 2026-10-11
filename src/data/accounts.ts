@@ -1,10 +1,10 @@
 import {
   collection, doc, getDocs, onSnapshot, query, orderBy, increment, writeBatch,
-  type Firestore,
+  type Firestore, type WriteBatch,
 } from 'firebase/firestore';
 import { db as defaultDb } from '../firebase/config';
 import { historyCollection, snapshotRef } from './history';
-import { localToday } from '../lib/dates';
+import { localDate, localToday } from '../lib/dates';
 import { roundCents } from '../lib/history';
 import type { Account } from '../types/models';
 
@@ -21,6 +21,17 @@ function accountRef(uid: string, id: string, database: Firestore) {
   return doc(database, 'users', uid, 'accounts', id);
 }
 
+// The balance an account held before a change, and when it was last written.
+export type PriorBalance = Pick<Account, 'balance' | 'updatedAt'>;
+
+// Accounts that predate history, or whose chart was never opened, have no snapshot of the
+// balance they held before this change. That balance was in effect at the end of the day it
+// was last written, so record it there; same-day changes simply overwrite today's snapshot.
+function setPriorSnapshot(batch: WriteBatch, uid: string, id: string, prior: PriorBalance, today: string, database: Firestore) {
+  const date = localDate(prior.updatedAt);
+  if (date < today) batch.set(snapshotRef(uid, id, date, database), { date, balance: prior.balance });
+}
+
 // Each balance change also writes that day's history snapshot in the same batch.
 export async function addAccount(uid: string, input: AccountInput, database: Firestore = defaultDb, today = localToday()): Promise<string> {
   const ref = doc(accountsCollection(uid, database));
@@ -31,10 +42,14 @@ export async function addAccount(uid: string, input: AccountInput, database: Fir
   return ref.id;
 }
 
-export async function updateAccount(uid: string, id: string, patch: Partial<AccountInput>, database: Firestore = defaultDb, today = localToday()): Promise<void> {
+export async function updateAccount(
+  uid: string, id: string, patch: Partial<AccountInput>,
+  database: Firestore = defaultDb, today = localToday(), prior?: PriorBalance,
+): Promise<void> {
   const batch = writeBatch(database);
   batch.update(accountRef(uid, id, database), { ...patch, updatedAt: Date.now() });
   if (patch.balance !== undefined) {
+    if (prior) setPriorSnapshot(batch, uid, id, prior, today, database);
     batch.set(snapshotRef(uid, id, today, database), { date: today, balance: patch.balance });
   }
   await batch.commit();
@@ -43,14 +58,15 @@ export async function updateAccount(uid: string, id: string, patch: Partial<Acco
 // Atomic increments so offline/multi-device payments add up rather than overwrite.
 // The snapshot uses the balance the caller sees, since the incremented result isn't known yet.
 export async function recordStatementPayment(
-  uid: string, id: string, amount: number, currentBalance: number,
+  uid: string, id: string, amount: number, current: PriorBalance,
   database: Firestore = defaultDb, today = localToday(),
 ): Promise<void> {
   const batch = writeBatch(database);
   batch.update(accountRef(uid, id, database), {
     statementPaid: increment(amount), balance: increment(-amount), updatedAt: Date.now(),
   });
-  batch.set(snapshotRef(uid, id, today, database), { date: today, balance: roundCents(currentBalance - amount) });
+  setPriorSnapshot(batch, uid, id, current, today, database);
+  batch.set(snapshotRef(uid, id, today, database), { date: today, balance: roundCents(current.balance - amount) });
   await batch.commit();
 }
 

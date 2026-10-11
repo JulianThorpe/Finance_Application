@@ -22,7 +22,8 @@ export default function Dashboard() {
       if (editing) {
         // Leave an unchanged balance out so renames don't write a history snapshot.
         const { balance, ...rest } = input;
-        await updateAccount(user!.uid, editing.id, balance === editing.balance ? rest : input);
+        if (balance === editing.balance) await updateAccount(user!.uid, editing.id, rest);
+        else await updateAccount(user!.uid, editing.id, input, undefined, undefined, editing);
       } else await addAccount(user!.uid, input);
       setEditing(null); setShowForm(false);
     } catch {
@@ -44,7 +45,7 @@ export default function Dashboard() {
     const account = accounts.find((a) => a.id === id);
     if (!account) return;
     try {
-      await recordStatementPayment(user!.uid, id, amount, account.balance);
+      await recordStatementPayment(user!.uid, id, amount, account);
     } catch {
       setError("Couldn't record that payment. Please try again.");
     }

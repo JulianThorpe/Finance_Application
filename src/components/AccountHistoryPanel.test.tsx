@@ -10,7 +10,7 @@ vi.mock('../data/history', () => ({ subscribeHistory: vi.fn(), seedSnapshot: vi.
 
 const TODAY = '2026-10-10';
 const acct = (over: Partial<Account> = {}): Account => ({
-  id: 'a1', name: 'Savings', type: 'savings', balance: 1210, currency: 'AUD', isArchived: false, updatedAt: 0, ...over,
+  id: 'a1', name: 'Savings', type: 'savings', balance: 1210, currency: 'AUD', isArchived: false, updatedAt: new Date(2026, 9, 10, 9).getTime(), ...over,
 });
 type Meta = { fromCache: boolean; hasPendingWrites: boolean };
 const SERVER: Meta = { fromCache: false, hasPendingWrites: false };
@@ -78,4 +78,11 @@ test('does not seed from an offline cache or while local deletes are pending', (
   withHistory([], { fromCache: false, hasPendingWrites: true });
   render(<AccountHistoryPanel uid="u" account={acct()} today={TODAY} />);
   expect(seedSnapshot).not.toHaveBeenCalled();
+});
+
+test('seeds on the day the current balance was last set, not today', () => {
+  withHistory([]);
+  const updatedAt = new Date(2026, 9, 3, 9).getTime(); // 3 Oct, local
+  render(<AccountHistoryPanel uid="u" account={acct({ balance: 42, updatedAt })} today={TODAY} />);
+  expect(seedSnapshot).toHaveBeenCalledWith('u', 'a1', 42, '2026-10-03');
 });
