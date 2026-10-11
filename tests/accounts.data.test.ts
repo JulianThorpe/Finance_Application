@@ -5,8 +5,8 @@ import {
   type RulesTestEnvironment,
 } from '@firebase/rules-unit-testing';
 import type { Firestore } from 'firebase/firestore';
-import { addAccount, updateAccount, deleteAccount, subscribeAccounts, recordStatementPayment } from '../src/data/accounts';
-import { getDocs, doc, writeBatch, disableNetwork, enableNetwork } from 'firebase/firestore';
+import { accountsCollection, addAccount, updateAccount, deleteAccount, subscribeAccounts, recordStatementPayment } from '../src/data/accounts';
+import { getDocs, doc, setDoc, writeBatch, disableNetwork, enableNetwork } from 'firebase/firestore';
 import { subscribeHistory } from '../src/data/history';
 import { historyCollection } from '../src/data/history';
 import type { Account, BalanceSnapshot } from '../src/types/models';
@@ -75,8 +75,8 @@ describe('accounts data layer', () => {
     let latest: Account[] = [];
     const unsub = subscribeAccounts(UID, (a) => { latest = a; }, db);
     await waitFor(() => latest.find((a) => a.id === id));
-    await recordStatementPayment(UID, id, 200, 1200, db);
-    await recordStatementPayment(UID, id, 50.5, 1000, db);
+    await recordStatementPayment(UID, id, 200, { balance: 1200, updatedAt: Date.now() }, db);
+    await recordStatementPayment(UID, id, 50.5, { balance: 1000, updatedAt: Date.now() }, db);
     const after = await waitFor(() => latest.find((a) => a.id === id && a.statementPaid === 350.5));
     expect(after.balance).toBe(949.5);
     expect(after.statementAmount).toBe(800);
@@ -114,7 +114,7 @@ describe('balance history', () => {
 
   it('a payment snapshot is current balance minus payment, rounded to cents', async () => {
     const id = await addAccount(UID, { ...base, type: 'credit', balance: 1000.3 }, db, '2026-10-01');
-    await recordStatementPayment(UID, id, 0.1, 1000.3, db, '2026-10-03');
+    await recordStatementPayment(UID, id, 0.1, { balance: 1000.3, updatedAt: Date.now() }, db, '2026-10-03');
     expect((await history(id))[1]).toEqual({ date: '2026-10-03', balance: 1000.2 });
   });
 
@@ -131,7 +131,7 @@ describe('balance history', () => {
     expect((await history(id)).length).toBe(601);
     await deleteAccount(UID, id, db);
     expect(await history(id)).toEqual([]);
-  });
+  }, 30_000); // 600+ emulator writes can exceed the 5s default
 
   it('deleting offline removes the account from the local view immediately', async () => {
     const id = await addAccount(UID, base, db, '2026-10-01');
@@ -147,5 +147,35 @@ describe('balance history', () => {
     await enableNetwork(db);
     await pending;
     unsubA(); unsubH();
+  });
+
+  // Accounts that predate history (or were never opened) must not lose the balance they had before an edit.
+  const NINTH = new Date(2026, 9, 9, 12).getTime(); // local noon, 9 Oct
+  async function legacyAccount(balance: number, type: Account['type'] = 'savings') {
+    const ref = doc(accountsCollection(UID, db));
+    await setDoc(ref, { ...base, type, balance, updatedAt: NINTH });
+    return ref.id;
+  }
+
+  it('a balance edit records the previous balance on the day it was last set', async () => {
+    const id = await legacyAccount(100);
+    await updateAccount(UID, id, { balance: 150 }, db, '2026-10-11', { balance: 100, updatedAt: NINTH });
+    expect(await history(id)).toEqual([
+      { date: '2026-10-09', balance: 100 }, { date: '2026-10-11', balance: 150 },
+    ]);
+  });
+
+  it('a same-day edit does not write a separate previous snapshot', async () => {
+    const id = await legacyAccount(100);
+    await updateAccount(UID, id, { balance: 150 }, db, '2026-10-09', { balance: 100, updatedAt: NINTH });
+    expect(await history(id)).toEqual([{ date: '2026-10-09', balance: 150 }]);
+  });
+
+  it('a payment records the previous balance on the day it was last set', async () => {
+    const id = await legacyAccount(1000, 'credit');
+    await recordStatementPayment(UID, id, 50, { balance: 1000, updatedAt: NINTH }, db, '2026-10-11');
+    expect(await history(id)).toEqual([
+      { date: '2026-10-09', balance: 1000 }, { date: '2026-10-11', balance: 950 },
+    ]);
   });
 });

@@ -3,7 +3,7 @@ import type { Account, BalanceSnapshot } from '../types/models';
 import { subscribeHistory, seedSnapshot } from '../data/history';
 import { RANGES, stepSeries, summarize, type Range, type Tone } from '../lib/history';
 import { isLiability } from '../lib/networth';
-import { formatShortDate, localToday } from '../lib/dates';
+import { formatShortDate, localDate, localToday } from '../lib/dates';
 import BalanceChart from './BalanceChart';
 
 const TONE_TEXT: Record<Tone, string> = { good: 'text-green-700', bad: 'text-red-600', neutral: 'text-gray-500' };
@@ -23,19 +23,22 @@ export default function AccountHistoryPanel({ uid, account, today = localToday()
 }) {
   const [snapshots, setSnapshots] = useState<BalanceSnapshot[] | null>(null);
   const [range, setRange] = useState<Range>('All');
-  const balance = useRef(account.balance);
+  // Seed with the current balance on the day it was set, so the chart starts where it really began.
+  const seed = useRef({ balance: account.balance, date: localDate(account.updatedAt) });
   const seeded = useRef(false);
 
-  useEffect(() => { balance.current = account.balance; }, [account.balance]);
+  useEffect(() => {
+    seed.current = { balance: account.balance, date: localDate(account.updatedAt) };
+  }, [account.balance, account.updatedAt]);
 
-  // Accounts created before history existed get today's balance as their starting point.
+  // Accounts with no history yet get their current balance as the starting point.
   // Only trust an empty result confirmed by the server with nothing pending locally:
   // an offline cache may just not hold the history, and a pending delete empties it on purpose.
   useEffect(() => subscribeHistory(uid, account.id, (s, meta) => {
     setSnapshots(s);
     if (s.length === 0 && !meta.fromCache && !meta.hasPendingWrites && !seeded.current) {
       seeded.current = true;
-      seedSnapshot(uid, account.id, balance.current, today).catch(() => { seeded.current = false; });
+      seedSnapshot(uid, account.id, seed.current.balance, seed.current.date < today ? seed.current.date : today).catch(() => { seeded.current = false; });
     }
   }), [uid, account.id, today]);
 

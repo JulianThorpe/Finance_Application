@@ -1,5 +1,9 @@
 export function localToday(): string {
-  return new Date().toLocaleDateString('en-CA'); // YYYY-MM-DD in local time
+  return localDate(Date.now());
+}
+
+export function localDate(epochMs: number): string {
+  return new Date(epochMs).toLocaleDateString('en-CA'); // YYYY-MM-DD in local time
 }
 
 export function formatShortDate(iso: string): string {
