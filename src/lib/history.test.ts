@@ -1,4 +1,4 @@
-import { rangeStart, baselineSnapshot, summarize, stepSeries, roundCents } from './history';
+import { rangeStart, baselineSnapshot, summarize, stepSeries, roundCents, combineHistories } from './history';
 import type { BalanceSnapshot } from '../types/models';
 
 const s = (date: string, balance: number): BalanceSnapshot => ({ date, balance });
@@ -116,4 +116,42 @@ describe('live balance and future-dated snapshots', () => {
     expect(stepSeries([s('2026-09-01', 100)], 'All', TODAY, 150)).toEqual([s('2026-09-01', 100), s('2026-10-10', 150)]);
     expect(stepSeries([s('2026-10-10', 100)], 'All', TODAY, 150)).toEqual([s('2026-10-10', 150)]);
   });
+});
+
+describe('negative baselines', () => {
+  it('an improving negative balance reads as a positive %', () => {
+    const r = summarize([s('2026-09-01', -1000), s('2026-10-01', -500)], 'All', TODAY, false)!;
+    expect(r.displayPct).toBeCloseTo(50);
+    expect(r.tone).toBe('good');
+  });
+  it('a worsening negative balance reads as a negative %', () => {
+    const r = summarize([s('2026-09-01', -1000), s('2026-10-01', -1500)], 'All', TODAY, false)!;
+    expect(r.displayPct).toBeCloseTo(-50);
+    expect(r.tone).toBe('bad');
+  });
+});
+
+describe('combineHistories', () => {
+  it('sums each account as of every date, subtracting liabilities', () => {
+    const savings = { liability: false, snapshots: [s('2026-10-10', 1000), s('2026-10-12', 1200)] };
+    const card = { liability: true, snapshots: [s('2026-10-11', 300)] };
+    expect(combineHistories([savings, card], '2026-10-13')).toEqual([
+      s('2026-10-10', 1000), s('2026-10-11', 700), s('2026-10-12', 900),
+    ]);
+  });
+  it('counts an account as 0 before its first snapshot', () => {
+    const a = { liability: false, snapshots: [s('2026-10-10', 100)] };
+    const b = { liability: false, snapshots: [s('2026-10-11', 50)] };
+    expect(combineHistories([a, b], '2026-10-13')).toEqual([s('2026-10-10', 100), s('2026-10-11', 150)]);
+  });
+  it('leaves out dates on or after the cutoff', () => {
+    const a = { liability: false, snapshots: [s('2026-10-10', 100), s('2026-10-13', 200), s('2026-10-20', 300)] };
+    expect(combineHistories([a], '2026-10-13')).toEqual([s('2026-10-10', 100)]);
+  });
+  it('rounds to cents', () => {
+    const a = { liability: false, snapshots: [s('2026-10-10', 0.1)] };
+    const b = { liability: false, snapshots: [s('2026-10-10', 0.2)] };
+    expect(combineHistories([a, b], '2026-10-13')).toEqual([s('2026-10-10', 0.3)]);
+  });
+  it('is empty with no history', () => expect(combineHistories([], '2026-10-13')).toEqual([]));
 });

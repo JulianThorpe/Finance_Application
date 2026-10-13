@@ -8,7 +8,7 @@ export interface Summary {
   start: number;             // baseline balance
   end: number;               // latest balance
   delta: number;             // end − start (raw)
-  pct: number | null;        // null when start is 0
+  pct: number | null;        // change relative to |start|; null when start is 0
   displayPct: number | null; // pct, negated for liabilities so paying down reads positive
   tone: Tone;
   since: string;             // date of first snapshot
@@ -61,7 +61,8 @@ export function summarize(snapshots: BalanceSnapshot[], range: Range, today: str
   const base = baselineSnapshot(hist, rangeStart(range, today))!;
   const end = hist[hist.length - 1].balance;
   const delta = roundCents(end - base.balance);
-  const pct = base.balance === 0 ? null : (delta / base.balance) * 100;
+  // Divide by the magnitude so a negative balance moving toward zero still reads as an increase.
+  const pct = base.balance === 0 ? null : (delta / Math.abs(base.balance)) * 100;
   const displayPct = pct === null ? null : (liability ? -pct : pct) || 0; // `|| 0` drops -0
   const improved = liability ? delta < 0 : delta > 0;
   const tone: Tone = delta === 0 ? 'neutral' : improved ? 'good' : 'bad';
@@ -80,4 +81,21 @@ export function stepSeries(snapshots: BalanceSnapshot[], range: Range, today: st
   const last = points[points.length - 1];
   if (last.date < today) points.push({ date: today, balance: last.balance });
   return points;
+}
+
+export interface AccountHistory { liability: boolean; snapshots: BalanceSnapshot[] }
+
+// Net worth on each date any account changed, before `before`. Snapshots must be sorted
+// ascending by date; an account counts as 0 until its first snapshot.
+export function combineHistories(accounts: AccountHistory[], before: string): BalanceSnapshot[] {
+  const dates = [...new Set(accounts.flatMap((a) => a.snapshots.map((s) => s.date)))]
+    .filter((d) => d < before)
+    .sort();
+  return dates.map((date) => {
+    const total = accounts.reduce((sum, a) => {
+      const value = baselineSnapshot(a.snapshots.filter((s) => s.date <= date), date)?.balance ?? 0;
+      return sum + (a.liability ? -value : value);
+    }, 0);
+    return { date, balance: roundCents(total) };
+  });
 }

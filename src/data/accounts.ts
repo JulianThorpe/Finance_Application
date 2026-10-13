@@ -3,7 +3,7 @@ import {
   type Firestore, type WriteBatch,
 } from 'firebase/firestore';
 import { db as defaultDb } from '../firebase/config';
-import { historyCollection, snapshotRef } from './history';
+import { historyCollection, snapshotRef, type HistoryMeta } from './history';
 import { localDate, localToday } from '../lib/dates';
 import { roundCents } from '../lib/history';
 import type { Account } from '../types/models';
@@ -85,9 +85,15 @@ export async function deleteAccount(uid: string, id: string, database: Firestore
   await Promise.all(commits);
 }
 
-export function subscribeAccounts(uid: string, cb: (accounts: Account[]) => void, database: Firestore = defaultDb): () => void {
+export function subscribeAccounts(
+  uid: string, cb: (accounts: Account[], meta: HistoryMeta) => void, database: Firestore = defaultDb,
+): () => void {
   const q = query(accountsCollection(uid, database), orderBy('name'));
-  return onSnapshot(q, (snap) => {
-    cb(snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Account, 'id'>) })));
+  // Metadata changes too, so callers hear when cached data is confirmed by the server.
+  return onSnapshot(q, { includeMetadataChanges: true }, (snap) => {
+    cb(
+      snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Account, 'id'>) })),
+      { fromCache: snap.metadata.fromCache, hasPendingWrites: snap.metadata.hasPendingWrites },
+    );
   });
 }

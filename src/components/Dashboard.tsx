@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { useAuth } from '../auth/useAuth';
 import { useAccounts } from '../hooks/useAccounts';
+import { useNetWorthHistory } from '../hooks/useNetWorthHistory';
+import { useToday } from '../hooks/useToday';
 import { addAccount, updateAccount, deleteAccount, recordStatementPayment, type AccountInput } from '../data/accounts';
 import type { Account } from '../types/models';
 import NetWorthCard from './NetWorthCard';
@@ -8,9 +10,15 @@ import AccountList from './AccountList';
 import AccountForm from './AccountForm';
 import AccountHistoryPanel from './AccountHistoryPanel';
 
+function NetWorthSection({ uid, accounts, synced }: { uid: string; accounts: Account[]; synced: boolean }) {
+  const today = useToday();
+  const { snapshots, failed } = useNetWorthHistory(uid, accounts, synced, today);
+  return <NetWorthCard accounts={accounts} history={snapshots} failed={failed} today={today} />;
+}
+
 export default function Dashboard() {
   const { user } = useAuth();
-  const { accounts, loading } = useAccounts();
+  const { accounts, loading, synced } = useAccounts();
   const [editing, setEditing] = useState<Account | null>(null);
   const [showForm, setShowForm] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -54,7 +62,7 @@ export default function Dashboard() {
   return (
     <div className="flex flex-col gap-6">
       {error && <p role="alert" className="rounded bg-red-50 p-2 text-sm text-red-600">{error}</p>}
-      <NetWorthCard accounts={accounts} />
+      <NetWorthSection uid={user.uid} accounts={accounts} synced={synced} />
       <div className="flex items-center justify-between">
         <h2 className="text-lg font-semibold">Accounts</h2>
         {!showForm && !editing && (

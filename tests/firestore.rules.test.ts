@@ -56,4 +56,14 @@ describe('firestore rules', () => {
     const db = testEnv.authenticatedContext('alice').firestore();
     await assertSucceeds(setDoc(doc(db, 'users/alice/accounts/a1/history/2026-10-01'), { date: '2026-10-01', balance: 1 }));
   });
+
+  it("allows only the owner to read or write net worth history", async () => {
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), 'users/bob/networth/2026-10-01'), { date: '2026-10-01', balance: 1 });
+    });
+    const alice = testEnv.authenticatedContext('alice').firestore();
+    await assertFails(getDoc(doc(alice, 'users/bob/networth/2026-10-01')));
+    await assertFails(setDoc(doc(alice, 'users/bob/networth/2026-10-02'), { date: '2026-10-02', balance: 2 }));
+    await assertSucceeds(setDoc(doc(alice, 'users/alice/networth/2026-10-01'), { date: '2026-10-01', balance: 1 }));
+  });
 });

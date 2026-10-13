@@ -1,24 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Account, BalanceSnapshot } from '../types/models';
 import { subscribeHistory, seedSnapshot } from '../data/history';
-import { RANGES, stepSeries, summarize, type Range, type Tone } from '../lib/history';
+import { stepSeries, summarize, type Range } from '../lib/history';
 import { isLiability } from '../lib/networth';
 import { formatShortDate, localDate } from '../lib/dates';
 import { useToday } from '../hooks/useToday';
 import BalanceChart from './BalanceChart';
-
-const TONE_TEXT: Record<Tone, string> = { good: 'text-green-700', bad: 'text-red-600', neutral: 'text-gray-500' };
-
-function formatPct(p: number): string {
-  if (p === 0) return '0.0%';
-  if (Math.abs(p) < 0.05) return `${p > 0 ? '+' : '-'}<0.1%`; // a real move too small for one decimal
-  return `${p > 0 ? '+' : ''}${p.toFixed(1)}%`;
-}
-
-function formatDelta(d: number, currency: string): string {
-  const sign = d > 0 ? '+' : d < 0 ? '-' : '';
-  return `${sign}${currency} ${Math.abs(d).toFixed(2)}`;
-}
+import HistorySummary from './HistorySummary';
+import { describeSummary } from '../lib/format';
 
 export default function AccountHistoryPanel({ uid, account, today: todayOverride }: {
   uid: string; account: Account; today?: string;
@@ -53,30 +42,13 @@ export default function AccountHistoryPanel({ uid, account, today: todayOverride
   const summary = snapshots && summarize(snapshots, range, today, isLiability(account.type), account.balance);
   if (!snapshots || !summary) return <p className="text-xs text-gray-500">Loading…</p>;
   const series = stepSeries(snapshots, range, today, account.balance);
-  const period = range === 'All' ? `since ${formatShortDate(summary.since)}` : `over ${range}`;
-  const tone = TONE_TEXT[summary.tone];
-  const pctText = summary.displayPct === null ? null : formatPct(summary.displayPct);
-  const deltaText = formatDelta(summary.delta, account.currency);
+  const { headline } = describeSummary(summary, range, account.currency);
 
   return (
     <div className="flex flex-col gap-2 rounded bg-gray-50 p-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-sm">
-          {pctText && <span className={`font-semibold ${tone}`}>{pctText}</span>}
-          {pctText && ' · '}
-          <span className={pctText ? 'text-gray-600' : `font-semibold ${tone}`}>{deltaText} {period}</span>
-        </p>
-        <div className="flex gap-1" role="group" aria-label="Chart range">
-          {RANGES.map((r) => (
-            <button key={r} type="button" aria-pressed={range === r} onClick={() => setRange(r)}
-                    className={`rounded px-2 py-0.5 text-xs ${range === r ? 'bg-blue-600 text-white' : 'border text-gray-700'}`}>
-              {r}
-            </button>
-          ))}
-        </div>
-      </div>
+      <HistorySummary summary={summary} range={range} onRange={setRange} currency={account.currency} />
       <BalanceChart series={series} tone={summary.tone} currency={account.currency}
-                    label={`${account.name} balance ${pctText ?? deltaText} ${period}`} />
+                    label={`${account.name} balance ${headline}`} />
       {summary.points < 2 && (
         <p className="text-xs text-gray-500">
           Tracking since {formatShortDate(summary.since)} — the chart fills in as your balance changes.
