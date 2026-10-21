@@ -12,7 +12,7 @@ export default function NetWorthCard({ accounts, history, failed = false, today:
 }) {
   const liveToday = useToday();
   const today = todayOverride ?? liveToday;
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(true); // chart shows by default; the heading collapses it
   const [range, setRange] = useState<Range>('All');
   const total = calculateNetWorth(accounts);
   const currency = accounts[0]?.currency ?? 'AUD';
