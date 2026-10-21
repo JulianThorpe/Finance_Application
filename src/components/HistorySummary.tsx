@@ -17,12 +17,18 @@ export default function HistorySummary({ summary, range, onRange, currency }: {
         <span className={pctText ? 'text-gray-600' : `font-semibold ${tone}`}>{deltaText} {period}</span>
       </p>
       <div className="flex gap-1" role="group" aria-label="Chart range">
-        {RANGES.map((r) => (
-          <button key={r} type="button" aria-pressed={range === r} onClick={() => onRange(r)}
-                  className={`rounded px-2 py-0.5 text-xs ${range === r ? 'bg-blue-600 text-white' : 'border text-gray-700'}`}>
-            {r}
-          </button>
-        ))}
+        {RANGES.map((r) => {
+          // A range longer than the history would show the same change as All.
+          const reachable = summary.available.includes(r);
+          return (
+            <button key={r} type="button" aria-pressed={range === r} onClick={() => onRange(r)} disabled={!reachable}
+                    title={reachable ? undefined : `Not enough history yet for ${r}`}
+                    className={`rounded px-2 py-0.5 text-xs ${range === r ? 'bg-blue-600 text-white'
+                      : reachable ? 'border text-gray-700' : 'border text-gray-300'}`}>
+              {r}
+            </button>
+          );
+        })}
       </div>
     </div>
   );

@@ -1,7 +1,7 @@
 import type { BalanceSnapshot } from '../types/models';
 
-export type Range = '1M' | '3M' | '1Y' | 'All';
-export const RANGES: Range[] = ['1M', '3M', '1Y', 'All'];
+export type Range = '1W' | '1M' | '3M' | '1Y' | 'All';
+export const RANGES: Range[] = ['1W', '1M', '3M', '1Y', 'All'];
 export type Tone = 'good' | 'bad' | 'neutral';
 
 export interface Summary {
@@ -13,9 +13,10 @@ export interface Summary {
   tone: Tone;
   since: string;             // date of first snapshot
   points: number;            // snapshot count
+  available: Range[];        // ranges the history reaches back to; longer ones would just repeat All
 }
 
-const MONTHS: Record<Exclude<Range, 'All'>, number> = { '1M': 1, '3M': 3, '1Y': 12 };
+const MONTHS: Record<Exclude<Range, 'All' | '1W'>, number> = { '1M': 1, '3M': 3, '1Y': 12 };
 const pad = (n: number) => String(n).padStart(2, '0');
 
 export function roundCents(n: number): number {
@@ -26,6 +27,7 @@ export function roundCents(n: number): number {
 export function rangeStart(range: Range, today: string): string | null {
   if (range === 'All') return null;
   const [y, m, d] = today.split('-').map(Number);
+  if (range === '1W') return new Date(Date.UTC(y, m - 1, d - 7)).toISOString().slice(0, 10);
   const total = y * 12 + (m - 1) - MONTHS[range];
   const ty = Math.floor(total / 12);
   const tm = total % 12;
@@ -66,7 +68,9 @@ export function summarize(snapshots: BalanceSnapshot[], range: Range, today: str
   const displayPct = pct === null ? null : (liability ? -pct : pct) || 0; // `|| 0` drops -0
   const improved = liability ? delta < 0 : delta > 0;
   const tone: Tone = delta === 0 ? 'neutral' : improved ? 'good' : 'bad';
-  return { start: base.balance, end, delta, pct, displayPct, tone, since: hist[0].date, points: recorded.length };
+  const since = hist[0].date;
+  const available = RANGES.filter((r) => r === 'All' || since <= rangeStart(r, today)!);
+  return { start: base.balance, end, delta, pct, displayPct, tone, since, points: recorded.length, available };
 }
 
 // Points for a step-after line: baseline pinned at range start, each change, last value held to today.

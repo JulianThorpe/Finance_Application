@@ -23,6 +23,20 @@ test('shows growth since tracking began, with range buttons', async () => {
   expect(screen.getByText('+9.1%')).toBeInTheDocument();
 });
 
+test('ranges older than the history are disabled', async () => {
+  // Tracking began 20 Sep: a week back is covered, a month back is not.
+  const history = [s('2026-09-20', 1000), s('2026-10-05', 1100)];
+  render(<NetWorthCard accounts={[a({ balance: 1210 })]} history={history} today={TODAY} />);
+  expect(screen.getByRole('button', { name: '1W' })).toBeEnabled();
+  expect(screen.getByRole('button', { name: '1M' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: '1Y' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'All' })).toBeEnabled();
+  expect(screen.getByText('+21.0%')).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: '1W' }));
+  expect(screen.getByText('+10.0%')).toBeInTheDocument();
+  expect(screen.getByText('+AUD 110.00 over 1W')).toBeInTheDocument();
+});
+
 test('a falling net worth is red and negative', () => {
   render(<NetWorthCard accounts={[a({ balance: 900 })]} history={[s('2026-10-10', 1000)]} today={TODAY} />);
   expect(screen.getByText('-10.0%')).toHaveClass('text-red-600');
