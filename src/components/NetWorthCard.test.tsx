@@ -54,16 +54,16 @@ test('keeps removed accounts in past values', () => {
   expect(screen.getByText(/-AUD 500\.00/)).toBeInTheDocument();
 });
 
-test('chart is hidden until the heading is clicked', async () => {
+test('chart shows by default and the heading collapses it', async () => {
   render(<NetWorthCard accounts={[a({ balance: 1200 })]} history={[s('2026-10-01', 1000)]} today={TODAY} />);
   const toggle = screen.getByRole('button', { name: /net worth/i });
-  expect(toggle).toHaveAttribute('aria-expanded', 'false');
-  expect(screen.queryByTestId('chart-area')).not.toBeInTheDocument();
-  await userEvent.click(toggle);
   expect(toggle).toHaveAttribute('aria-expanded', 'true');
   expect(screen.getByTestId('chart-area')).toBeInTheDocument();
   await userEvent.click(toggle);
+  expect(toggle).toHaveAttribute('aria-expanded', 'false');
   expect(screen.queryByTestId('chart-area')).not.toBeInTheDocument();
+  await userEvent.click(toggle);
+  expect(screen.getByTestId('chart-area')).toBeInTheDocument();
 });
 
 test('shows no change line while history loads', () => {
