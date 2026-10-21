@@ -52,6 +52,14 @@ describe('accounts data layer', () => {
     unsub();
   });
 
+  it('subscribeAccounts reports whether the list came from the server', async () => {
+    await addAccount(UID, { name: 'Cash', type: 'cash', balance: 1, currency: 'AUD', isArchived: false }, db);
+    let fromServer = false;
+    const unsub = subscribeAccounts(UID, (_a, meta) => { if (!meta.fromCache) fromServer = true; }, db);
+    await waitFor(() => (fromServer ? true : undefined));
+    unsub();
+  });
+
   it('updates and deletes an account', async () => {
     const id = await addAccount(UID, {
       name: 'Savings', type: 'savings', balance: 5, currency: 'USD', isArchived: false,

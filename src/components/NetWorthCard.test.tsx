@@ -1,11 +1,64 @@
 import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import NetWorthCard from './NetWorthCard';
-import type { Account } from '../types/models';
+import { formatShortDate } from '../lib/dates';
+import type { Account, BalanceSnapshot } from '../types/models';
 
 const a = (o: Partial<Account>): Account =>
-  ({ id: 'x', name: 'x', type: 'checking', balance: 0, currency: 'USD', isArchived: false, updatedAt: 0, ...o });
+  ({ id: 'x', name: 'x', type: 'checking', balance: 0, currency: 'AUD', isArchived: false, updatedAt: 0, ...o });
+const s = (date: string, balance: number): BalanceSnapshot => ({ date, balance });
+const TODAY = '2026-10-13';
 
 test('shows net worth total', () => {
-  render(<NetWorthCard accounts={[a({ balance: 300 }), a({ balance: 100, type: 'credit' })]} />);
+  render(<NetWorthCard accounts={[a({ balance: 300 }), a({ balance: 100, type: 'credit' })]} history={null} today={TODAY} />);
   expect(screen.getByText(/200\.00/)).toBeInTheDocument();
+});
+
+test('shows growth since tracking began, with range buttons', async () => {
+  const history = [s('2026-08-01', 1000), s('2026-09-01', 1100), s('2026-10-10', 1150)];
+  render(<NetWorthCard accounts={[a({ balance: 1200 })]} history={history} today={TODAY} />);
+  expect(screen.getByText('+20.0%')).toHaveClass('text-green-700');
+  expect(screen.getByText(`+AUD 200.00 since ${formatShortDate('2026-08-01')}`)).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: '1M' }));
+  expect(screen.getByText('+9.1%')).toBeInTheDocument();
+});
+
+test('a falling net worth is red and negative', () => {
+  render(<NetWorthCard accounts={[a({ balance: 900 })]} history={[s('2026-10-10', 1000)]} today={TODAY} />);
+  expect(screen.getByText('-10.0%')).toHaveClass('text-red-600');
+});
+
+test('paying down a card raises net worth', () => {
+  const accounts = [a({ balance: 1000 }), a({ id: 'c', type: 'credit', balance: 300 })];
+  render(<NetWorthCard accounts={accounts} history={[s('2026-10-10', 500)]} today={TODAY} />);
+  expect(screen.getByText('+40.0%')).toHaveClass('text-green-700');
+});
+
+test('keeps removed accounts in past values', () => {
+  // 10 Oct included an account since removed; today only the remaining one counts.
+  render(<NetWorthCard accounts={[a({ balance: 1000 })]} history={[s('2026-10-10', 1500)]} today={TODAY} />);
+  expect(screen.getByText(/-AUD 500\.00/)).toBeInTheDocument();
+});
+
+test('chart is hidden until the heading is clicked', async () => {
+  render(<NetWorthCard accounts={[a({ balance: 1200 })]} history={[s('2026-10-01', 1000)]} today={TODAY} />);
+  const toggle = screen.getByRole('button', { name: /net worth/i });
+  expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  expect(screen.queryByTestId('chart-area')).not.toBeInTheDocument();
+  await userEvent.click(toggle);
+  expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  expect(screen.getByTestId('chart-area')).toBeInTheDocument();
+  await userEvent.click(toggle);
+  expect(screen.queryByTestId('chart-area')).not.toBeInTheDocument();
+});
+
+test('shows no change line while history loads', () => {
+  render(<NetWorthCard accounts={[a({ balance: 100 })]} history={null} today={TODAY} />);
+  expect(screen.queryByText(/%/)).not.toBeInTheDocument();
+  expect(screen.queryByRole('group', { name: /chart range/i })).not.toBeInTheDocument();
+});
+
+test('says so when history fails to load', () => {
+  render(<NetWorthCard accounts={[a({ balance: 100 })]} history={null} failed today={TODAY} />);
+  expect(screen.getByText(/couldn't load net worth history/i)).toBeInTheDocument();
 });
