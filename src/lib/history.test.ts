@@ -11,6 +11,10 @@ describe('rangeStart', () => {
     expect(rangeStart('3M', TODAY)).toBe('2026-07-10');
     expect(rangeStart('1Y', TODAY)).toBe('2025-10-10');
   });
+  it('subtracts a week', () => {
+    expect(rangeStart('1W', TODAY)).toBe('2026-10-03');
+    expect(rangeStart('1W', '2026-01-03')).toBe('2025-12-27');
+  });
   it('crosses year boundary', () => expect(rangeStart('3M', '2026-01-15')).toBe('2025-10-15'));
   it('clamps month-end', () => {
     expect(rangeStart('1M', '2026-03-31')).toBe('2026-02-28');
@@ -154,4 +158,19 @@ describe('combineHistories', () => {
     expect(combineHistories([a, b], '2026-10-13')).toEqual([s('2026-10-10', 0.3)]);
   });
   it('is empty with no history', () => expect(combineHistories([], '2026-10-13')).toEqual([]));
+});
+
+describe('summarize available ranges', () => {
+  it('offers only ranges the history reaches back to, plus All', () => {
+    const hist = [s('2026-09-20', 100), s('2026-10-08', 120)];
+    expect(summarize(hist, 'All', TODAY, false)!.available).toEqual(['1W', 'All']);
+  });
+  it('counts a snapshot dated exactly on the range start', () => {
+    const hist = [s('2026-09-10', 100)];
+    expect(summarize(hist, 'All', TODAY, false)!.available).toEqual(['1W', '1M', 'All']);
+  });
+  it('measures 1W from the last value on or before a week ago', () => {
+    const hist = [s('2026-09-20', 100), s('2026-10-01', 200), s('2026-10-08', 220)];
+    expect(summarize(hist, '1W', TODAY, false)!.displayPct).toBeCloseTo(10);
+  });
 });
