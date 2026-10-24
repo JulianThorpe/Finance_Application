@@ -93,3 +93,14 @@ test('the dropdown region exists while collapsed so aria-controls resolves', () 
   expect(region).not.toBeNull();
   expect(region).not.toBeVisible();
 });
+
+test('the account being edited shows its editor in place of its row', () => {
+  const two: Account[] = [...accounts, { ...accounts[0], id: '2', name: 'Savings' }];
+  render(<AccountList accounts={two} onEdit={vi.fn()} onDelete={vi.fn()} editingId="2"
+                      renderEditor={(a) => <p>Editing {a.name}</p>} />);
+  const items = screen.getAllByRole('listitem');
+  expect(items[1]).toHaveTextContent('Editing Savings');
+  expect(screen.queryByRole('button', { name: /edit savings/i })).not.toBeInTheDocument();
+  expect(items[0]).not.toHaveTextContent('Editing');
+  expect(screen.getByRole('button', { name: /edit checking/i })).toBeInTheDocument();
+});
