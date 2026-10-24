@@ -39,11 +39,12 @@ function StatementLine({ account, today, onPayment }: { account: Account; today:
 }
 
 export default function AccountList({
-  accounts, onEdit, onDelete, onPayment = () => {}, today = localToday(), renderHistory,
+  accounts, onEdit, onDelete, onPayment = () => {}, today = localToday(), renderHistory, editingId, renderEditor,
 }: {
   accounts: Account[]; onEdit: (a: Account) => void; onDelete: (id: string) => void;
   onPayment?: (id: string, amount: number) => void; today?: string;
   renderHistory?: (a: Account) => ReactNode;
+  editingId?: string; renderEditor?: (a: Account) => ReactNode;
 }) {
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
   if (accounts.length === 0) return <p className="text-gray-500">No accounts yet. Add one to get started.</p>;
@@ -60,6 +61,8 @@ export default function AccountList({
     <ul className="divide-y rounded border">
       {accounts.map((a) => {
         const open = expanded.has(a.id);
+        // The account being edited shows its form right where its row was.
+        if (a.id === editingId && renderEditor) return <li key={a.id} className="p-3">{renderEditor(a)}</li>;
         return (
           <li key={a.id} className="p-3">
             <div className="flex items-center justify-between">

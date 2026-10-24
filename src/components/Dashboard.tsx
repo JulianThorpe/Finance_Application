@@ -69,16 +69,19 @@ export default function Dashboard() {
           <button onClick={() => setShowForm(true)} className="rounded bg-blue-600 px-3 py-1 text-white">Add account</button>
         )}
       </div>
-      {(showForm || editing) && (
-        <AccountForm account={editing ?? undefined} onSubmit={handleSubmit}
-                     onCancel={() => { setEditing(null); setShowForm(false); }} />
+      {showForm && !editing && (
+        <AccountForm onSubmit={handleSubmit} onCancel={() => setShowForm(false)} />
       )}
       {loading ? <p>Loading accounts…</p> : (
         <AccountList accounts={accounts}
                      onEdit={(a) => { setEditing(a); setShowForm(false); }}
                      onDelete={handleDelete}
                      onPayment={handlePayment}
-                     renderHistory={(a) => <AccountHistoryPanel uid={user.uid} account={a} />} />
+                     renderHistory={(a) => <AccountHistoryPanel uid={user.uid} account={a} />}
+                     editingId={editing?.id}
+                     renderEditor={(a) => (
+                       <AccountForm key={a.id} account={a} onSubmit={handleSubmit} onCancel={() => setEditing(null)} />
+                     )} />
       )}
     </div>
   );
