@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { vi, type Mock } from 'vitest';
 import Dashboard from './Dashboard';
 import { useAccounts } from '../hooks/useAccounts';
+import { updateAccount } from '../data/accounts';
 import { useNetWorthHistory } from '../hooks/useNetWorthHistory';
 import { useLongTermHistories } from '../hooks/useLongTermHistories';
 import type { Account, BalanceSnapshot } from '../types/models';
@@ -50,5 +51,25 @@ test('the view drops back when the last long-term account goes', async () => {
   (useAccounts as Mock).mockReturnValue({ accounts: [acct({})], loading: false, synced: true });
   rerender(<Dashboard />);
   expect(screen.queryByText(/incl\. long-term/i)).toBeNull();
+  expect(screen.getByText('AUD 1000.00', { selector: 'p.text-3xl' })).toBeInTheDocument();
+});
+
+test('ticking long-term records the balance it held before, so the past drops it too', async () => {
+  const checking = acct({ updatedAt: new Date(2026, 8, 1, 12).getTime() });
+  setup([checking]);
+  await userEvent.click(screen.getByRole('button', { name: 'Edit Checking' }));
+  await userEvent.click(screen.getByRole('checkbox', { name: /long-term/i }));
+  await userEvent.click(screen.getByRole('button', { name: /save/i }));
+  expect(updateAccount).toHaveBeenCalledWith('u', 'c', expect.objectContaining({ isLongTerm: true, balance: 1000 }), undefined, undefined, checking);
+});
+
+test('a new long-term account starts collapsed after the last one went', async () => {
+  const { rerender } = setup([acct({}), superAcct]);
+  await userEvent.click(screen.getByRole('button', { name: /long-term accounts/i }));
+  (useAccounts as Mock).mockReturnValue({ accounts: [acct({})], loading: false, synced: true });
+  rerender(<Dashboard />);
+  (useAccounts as Mock).mockReturnValue({ accounts: [acct({}), superAcct], loading: false, synced: true });
+  rerender(<Dashboard />);
+  expect(screen.getByRole('button', { name: /long-term accounts/i })).toHaveAttribute('aria-expanded', 'false');
   expect(screen.getByText('AUD 1000.00', { selector: 'p.text-3xl' })).toBeInTheDocument();
 });

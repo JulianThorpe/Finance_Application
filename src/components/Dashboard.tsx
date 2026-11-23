@@ -32,16 +32,22 @@ export default function Dashboard() {
   const [longTermOpen, setLongTermOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   if (!user) return null;
-  // Deleting or unticking the last long-term account drops back to the everyday view.
-  const showAll = longTermOpen && longTermAccounts(accounts).length > 0;
+  // Deleting or unticking the last long-term account closes the section, so the next one
+  // added starts collapsed like the section always does.
+  const hasLongTerm = longTermAccounts(accounts).length > 0;
+  if (longTermOpen && !hasLongTerm) setLongTermOpen(false);
+  const showAll = longTermOpen && hasLongTerm;
 
   async function handleSubmit(input: AccountInput) {
     setError(null);
     try {
       if (editing) {
-        // Leave an unchanged balance out so renames don't write a history snapshot.
+        // Leave an unchanged balance out so renames don't write a history snapshot. Ticking or
+        // unticking long-term does write one: the balance it held before is the starting point
+        // the everyday history subtracts, which an account with no history would otherwise lack.
         const { balance, ...rest } = input;
-        if (balance === editing.balance) await updateAccount(user!.uid, editing.id, rest);
+        const longTermChanged = (input.isLongTerm ?? false) !== (editing.isLongTerm ?? false);
+        if (balance === editing.balance && !longTermChanged) await updateAccount(user!.uid, editing.id, rest);
         else await updateAccount(user!.uid, editing.id, input, undefined, undefined, editing);
       } else await addAccount(user!.uid, input);
       setEditing(null); setShowForm(false);
