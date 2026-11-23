@@ -11,6 +11,16 @@ export function isLongTerm(a: Account): boolean {
   return a.isLongTerm === true;
 }
 
+// The accounts in the everyday total, and the long-term ones it leaves out. Archived
+// accounts are in neither, as net worth never counts them.
+export function everydayAccounts(accounts: Account[]): Account[] {
+  return accounts.filter((a) => !a.isArchived && !isLongTerm(a));
+}
+
+export function longTermAccounts(accounts: Account[]): Account[] {
+  return accounts.filter((a) => !a.isArchived && isLongTerm(a));
+}
+
 // Phase 1 assumes a single default currency: balances are summed as raw
 // numbers regardless of each account's `currency`. Mixed currencies would
 // produce a meaningless total — revisit when multi-currency support lands.

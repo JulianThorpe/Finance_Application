@@ -3,6 +3,9 @@ import { useAuth } from '../auth/useAuth';
 import { useAccounts } from '../hooks/useAccounts';
 import { useNetWorthHistory } from '../hooks/useNetWorthHistory';
 import { useToday } from '../hooks/useToday';
+import { useLongTermHistories } from '../hooks/useLongTermHistories';
+import { everydayAccounts, longTermAccounts } from '../lib/networth';
+import { subtractHistories } from '../lib/history';
 import { addAccount, updateAccount, deleteAccount, recordStatementPayment, type AccountInput } from '../data/accounts';
 import type { Account } from '../types/models';
 import NetWorthCard from './NetWorthCard';
@@ -10,10 +13,15 @@ import AccountList from './AccountList';
 import AccountForm from './AccountForm';
 import AccountHistoryPanel from './AccountHistoryPanel';
 
-function NetWorthSection({ uid, accounts, synced }: { uid: string; accounts: Account[]; synced: boolean }) {
+// Only the all-in total is stored; the everyday history is that total less the long-term
+// accounts' own histories, so ticking an account as long-term corrects the past too.
+function NetWorthSection({ uid, accounts, synced, showAll }: { uid: string; accounts: Account[]; synced: boolean; showAll: boolean }) {
   const today = useToday();
   const { snapshots, failed } = useNetWorthHistory(uid, accounts, synced, today);
-  return <NetWorthCard accounts={accounts} history={snapshots} failed={failed} today={today} />;
+  const longTerm = useLongTermHistories(uid, longTermAccounts(accounts));
+  if (showAll) return <NetWorthCard accounts={accounts} history={snapshots} failed={failed} today={today} includesLongTerm />;
+  const everyday = snapshots && longTerm.histories && subtractHistories(snapshots, longTerm.histories);
+  return <NetWorthCard accounts={everydayAccounts(accounts)} history={everyday} failed={failed || longTerm.failed} today={today} />;
 }
 
 export default function Dashboard() {
@@ -21,8 +29,11 @@ export default function Dashboard() {
   const { accounts, loading, synced } = useAccounts();
   const [editing, setEditing] = useState<Account | null>(null);
   const [showForm, setShowForm] = useState(false);
+  const [longTermOpen, setLongTermOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   if (!user) return null;
+  // Deleting or unticking the last long-term account drops back to the everyday view.
+  const showAll = longTermOpen && longTermAccounts(accounts).length > 0;
 
   async function handleSubmit(input: AccountInput) {
     setError(null);
@@ -62,7 +73,7 @@ export default function Dashboard() {
   return (
     <div className="flex flex-col gap-6">
       {error && <p role="alert" className="rounded bg-red-50 p-2 text-sm text-red-600">{error}</p>}
-      <NetWorthSection uid={user.uid} accounts={accounts} synced={synced} />
+      <NetWorthSection uid={user.uid} accounts={accounts} synced={synced} showAll={showAll} />
       <div className="flex items-center justify-between">
         <h2 className="text-lg font-semibold">Accounts</h2>
         {!showForm && !editing && (
@@ -77,6 +88,7 @@ export default function Dashboard() {
                      onEdit={(a) => { setEditing(a); setShowForm(false); }}
                      onDelete={handleDelete}
                      onPayment={handlePayment}
+                     longTermOpen={showAll} onToggleLongTerm={() => setLongTermOpen((o) => !o)}
                      renderHistory={(a) => <AccountHistoryPanel uid={user.uid} account={a} />}
                      editingId={editing?.id}
                      renderEditor={(a) => (
