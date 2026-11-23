@@ -89,17 +89,33 @@ export function stepSeries(snapshots: BalanceSnapshot[], range: Range, today: st
 
 export interface AccountHistory { liability: boolean; snapshots: BalanceSnapshot[] }
 
+// Signed sum of the accounts as of `date`; an account counts as 0 until its first snapshot.
+function contributionAt(accounts: AccountHistory[], date: string): number {
+  return accounts.reduce((sum, a) => {
+    const value = baselineSnapshot(a.snapshots.filter((s) => s.date <= date), date)?.balance ?? 0;
+    return sum + (a.liability ? -value : value);
+  }, 0);
+}
+
 // Net worth on each date any account changed, before `before`. Snapshots must be sorted
 // ascending by date; an account counts as 0 until its first snapshot.
 export function combineHistories(accounts: AccountHistory[], before: string): BalanceSnapshot[] {
   const dates = [...new Set(accounts.flatMap((a) => a.snapshots.map((s) => s.date)))]
     .filter((d) => d < before)
     .sort();
-  return dates.map((date) => {
-    const total = accounts.reduce((sum, a) => {
-      const value = baselineSnapshot(a.snapshots.filter((s) => s.date <= date), date)?.balance ?? 0;
-      return sum + (a.liability ? -value : value);
-    }, 0);
-    return { date, balance: roundCents(total) };
-  });
+  return dates.map((date) => ({ date, balance: roundCents(contributionAt(accounts, date)) }));
+}
+
+// A net worth history with some accounts taken out: the total as of each date, less those
+// accounts as of the same date. Starts where the total does; snapshots must be sorted.
+export function subtractHistories(total: BalanceSnapshot[], accounts: AccountHistory[]): BalanceSnapshot[] {
+  if (total.length === 0 || accounts.length === 0) return total;
+  const start = total[0].date;
+  const dates = [...new Set([...total, ...accounts.flatMap((a) => a.snapshots)].map((s) => s.date))]
+    .filter((d) => d >= start)
+    .sort();
+  return dates.map((date) => ({
+    date,
+    balance: roundCents(contributionAt([{ liability: false, snapshots: total }], date) - contributionAt(accounts, date)),
+  }));
 }

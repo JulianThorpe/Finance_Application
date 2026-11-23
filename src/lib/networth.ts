@@ -6,6 +6,11 @@ export function isLiability(type: AccountType): boolean {
   return LIABILITY_TYPES.includes(type);
 }
 
+// Long-term balances (super, HECS) sit in their own section, out of the everyday total.
+export function isLongTerm(a: Account): boolean {
+  return a.isLongTerm === true;
+}
+
 // Phase 1 assumes a single default currency: balances are summed as raw
 // numbers regardless of each account's `currency`. Mixed currencies would
 // produce a meaningless total — revisit when multi-currency support lands.

@@ -1,4 +1,4 @@
-import { rangeStart, baselineSnapshot, summarize, stepSeries, roundCents, combineHistories } from './history';
+import { rangeStart, baselineSnapshot, summarize, stepSeries, roundCents, combineHistories, subtractHistories } from './history';
 import type { BalanceSnapshot } from '../types/models';
 
 const s = (date: string, balance: number): BalanceSnapshot => ({ date, balance });
@@ -172,5 +172,36 @@ describe('summarize available ranges', () => {
   it('measures 1W from the last value on or before a week ago', () => {
     const hist = [s('2026-09-20', 100), s('2026-10-01', 200), s('2026-10-08', 220)];
     expect(summarize(hist, '1W', TODAY, false)!.displayPct).toBeCloseTo(10);
+  });
+});
+
+describe('subtractHistories', () => {
+  const asset = (...snapshots: BalanceSnapshot[]) => ({ liability: false, snapshots });
+  it('no long-term accounts returns the total unchanged', () => {
+    const total = [s('2026-09-01', 1000), s('2026-10-01', 1200)];
+    expect(subtractHistories(total, [])).toEqual(total);
+  });
+  it('subtracts a long-term asset', () => {
+    expect(subtractHistories([s('2026-09-01', 1000), s('2026-10-01', 1200)], [asset(s('2026-09-01', 300), s('2026-10-01', 350))]))
+      .toEqual([s('2026-09-01', 700), s('2026-10-01', 850)]);
+  });
+  it('adds back a long-term liability', () => {
+    expect(subtractHistories([s('2026-09-01', 500)], [{ liability: true, snapshots: [s('2026-09-01', 200)] }]))
+      .toEqual([s('2026-09-01', 700)]);
+  });
+  it('an account starting later counts as 0 before', () => {
+    expect(subtractHistories([s('2026-09-01', 1000), s('2026-10-10', 1500)], [asset(s('2026-10-10', 400))]))
+      .toEqual([s('2026-09-01', 1000), s('2026-10-10', 1100)]);
+  });
+  it('a date only in the account history gets a point', () => {
+    expect(subtractHistories([s('2026-09-01', 1000)], [asset(s('2026-09-01', 300), s('2026-09-15', 350))]))
+      .toEqual([s('2026-09-01', 700), s('2026-09-15', 650)]);
+  });
+  it('account dates before the first total are dropped', () => {
+    expect(subtractHistories([s('2026-09-01', 1000)], [asset(s('2026-08-01', 100), s('2026-09-01', 300))]))
+      .toEqual([s('2026-09-01', 700)]);
+  });
+  it('rounds to cents', () => {
+    expect(subtractHistories([s('2026-09-01', 0.3)], [asset(s('2026-09-01', 0.1))])).toEqual([s('2026-09-01', 0.2)]);
   });
 });
