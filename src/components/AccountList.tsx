@@ -1,6 +1,6 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
 import type { Account } from '../types/models';
-import { isLiability } from '../lib/networth';
+import { isLiability, isLongTerm } from '../lib/networth';
 import { statementStatus } from '../lib/statement';
 import { localToday, formatShortDate } from '../lib/dates';
 
@@ -40,11 +40,13 @@ function StatementLine({ account, today, onPayment }: { account: Account; today:
 
 export default function AccountList({
   accounts, onEdit, onDelete, onPayment = () => {}, today = localToday(), renderHistory, editingId, renderEditor,
+  longTermOpen = false, onToggleLongTerm,
 }: {
   accounts: Account[]; onEdit: (a: Account) => void; onDelete: (id: string) => void;
   onPayment?: (id: string, amount: number) => void; today?: string;
   renderHistory?: (a: Account) => ReactNode;
   editingId?: string; renderEditor?: (a: Account) => ReactNode;
+  longTermOpen?: boolean; onToggleLongTerm?: () => void;
 }) {
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
   if (accounts.length === 0) return <p className="text-gray-500">No accounts yet. Add one to get started.</p>;
@@ -57,36 +59,53 @@ export default function AccountList({
     });
   }
 
+  function renderRow(a: Account) {
+    const open = expanded.has(a.id);
+    // The account being edited shows its form right where its row was.
+    if (a.id === editingId && renderEditor) return <li key={a.id} className="p-3">{renderEditor(a)}</li>;
+    return (
+      <li key={a.id} className="p-3">
+        <div className="flex items-center justify-between">
+          <div>
+            <button type="button" onClick={() => toggle(a.id)} aria-expanded={open} aria-controls={`history-${a.id}`}
+                    className="flex items-center gap-1 text-left font-medium">
+              <span aria-hidden="true" className="text-gray-400">{open ? '▾' : '▸'}</span>
+              <span>{a.name}</span>
+            </button>
+            <p className="text-xs text-gray-500">{a.type}</p>
+            {a.type === 'credit' && <StatementLine account={a} today={today} onPayment={onPayment} />}
+          </div>
+          <div className="flex items-center gap-3">
+            <span className={isLiability(a.type) ? 'text-red-600' : 'text-gray-900'}>
+              {isLiability(a.type) ? '-' : ''}{a.currency} {a.balance.toFixed(2)}
+            </span>
+            <button onClick={() => onEdit(a)} className="text-sm text-blue-600" aria-label={`Edit ${a.name}`}>Edit</button>
+            <button onClick={() => onDelete(a.id)} className="text-sm text-red-600" aria-label={`Delete ${a.name}`}>Delete</button>
+          </div>
+        </div>
+        <div id={`history-${a.id}`} hidden={!open} className="mt-3">{open && renderHistory?.(a)}</div>
+      </li>
+    );
+  }
+
+  const everyday = accounts.filter((a) => !isLongTerm(a));
+  const longTerm = accounts.filter(isLongTerm);
+
   return (
-    <ul className="divide-y rounded border">
-      {accounts.map((a) => {
-        const open = expanded.has(a.id);
-        // The account being edited shows its form right where its row was.
-        if (a.id === editingId && renderEditor) return <li key={a.id} className="p-3">{renderEditor(a)}</li>;
-        return (
-          <li key={a.id} className="p-3">
-            <div className="flex items-center justify-between">
-              <div>
-                <button type="button" onClick={() => toggle(a.id)} aria-expanded={open} aria-controls={`history-${a.id}`}
-                        className="flex items-center gap-1 text-left font-medium">
-                  <span aria-hidden="true" className="text-gray-400">{open ? '▾' : '▸'}</span>
-                  <span>{a.name}</span>
-                </button>
-                <p className="text-xs text-gray-500">{a.type}</p>
-                {a.type === 'credit' && <StatementLine account={a} today={today} onPayment={onPayment} />}
-              </div>
-              <div className="flex items-center gap-3">
-                <span className={isLiability(a.type) ? 'text-red-600' : 'text-gray-900'}>
-                  {isLiability(a.type) ? '-' : ''}{a.currency} {a.balance.toFixed(2)}
-                </span>
-                <button onClick={() => onEdit(a)} className="text-sm text-blue-600" aria-label={`Edit ${a.name}`}>Edit</button>
-                <button onClick={() => onDelete(a.id)} className="text-sm text-red-600" aria-label={`Delete ${a.name}`}>Delete</button>
-              </div>
-            </div>
-            <div id={`history-${a.id}`} hidden={!open} className="mt-3">{open && renderHistory?.(a)}</div>
-          </li>
-        );
-      })}
-    </ul>
+    <div className="flex flex-col gap-3">
+      {everyday.length > 0 && <ul className="divide-y rounded border">{everyday.map(renderRow)}</ul>}
+      {longTerm.length > 0 && (
+        <div>
+          <button type="button" onClick={onToggleLongTerm} aria-expanded={longTermOpen} aria-controls="long-term-accounts"
+                  className="flex items-center gap-1 text-left font-medium">
+            <span aria-hidden="true" className="text-gray-400">{longTermOpen ? '▾' : '▸'}</span>
+            <span>Long-term accounts ({longTerm.length})</span>
+          </button>
+          <ul id="long-term-accounts" hidden={!longTermOpen} className="mt-2 divide-y rounded border">
+            {longTermOpen && longTerm.map(renderRow)}
+          </ul>
+        </div>
+      )}
+    </div>
   );
 }

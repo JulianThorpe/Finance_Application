@@ -7,8 +7,9 @@ import BalanceChart from './BalanceChart';
 import HistorySummary from './HistorySummary';
 import { describeSummary } from '../lib/format';
 
-export default function NetWorthCard({ accounts, history, failed = false, today: todayOverride }: {
-  accounts: Account[]; history: BalanceSnapshot[] | null; failed?: boolean; today?: string;
+// `includesLongTerm` only changes the heading: the caller picks the matching accounts and history.
+export default function NetWorthCard({ accounts, history, failed = false, today: todayOverride, includesLongTerm = false }: {
+  accounts: Account[]; history: BalanceSnapshot[] | null; failed?: boolean; today?: string; includesLongTerm?: boolean;
 }) {
   const liveToday = useToday();
   const today = todayOverride ?? liveToday;
@@ -23,7 +24,7 @@ export default function NetWorthCard({ accounts, history, failed = false, today:
     <div className="flex flex-col gap-2 rounded-lg bg-white p-6 shadow">
       <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-controls="networth-history"
               className="flex items-center gap-1 self-start text-sm text-gray-500">
-        Net worth <span aria-hidden="true" className="text-gray-400">{open ? '▾' : '▸'}</span>
+        {includesLongTerm ? 'Net worth (incl. long-term)' : 'Net worth'} <span aria-hidden="true" className="text-gray-400">{open ? '▾' : '▸'}</span>
       </button>
       <p className={`text-3xl font-bold ${total < 0 ? 'text-red-600' : 'text-gray-900'}`}>
         {currency} {total.toFixed(2)}

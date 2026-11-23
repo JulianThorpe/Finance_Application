@@ -11,6 +11,7 @@ export default function AccountForm({
   const [type, setType] = useState<AccountType>(account?.type ?? 'checking');
   const [balance, setBalance] = useState(String(account?.balance ?? 0));
   const [currency, setCurrency] = useState(account?.currency ?? 'AUD');
+  const [longTerm, setLongTerm] = useState(account?.isLongTerm ?? false);
   const [stmtAmount, setStmtAmount] = useState(account?.statementAmount ? String(account.statementAmount) : '');
   const [stmtPaid, setStmtPaid] = useState(String(account?.statementPaid ?? 0));
   const [stmtDueDate, setStmtDueDate] = useState(account?.statementDueDate ?? '');
@@ -36,7 +37,7 @@ export default function AccountForm({
     const amount = Math.abs(Number(stmtAmount) || 0);
     const hasStatement = type === 'credit' && amount > 0;
     onSubmit({
-      name: name.trim(), type, balance: Math.abs(Number(balance) || 0), currency, isArchived: account?.isArchived ?? false,
+      name: name.trim(), type, balance: Math.abs(Number(balance) || 0), currency, isArchived: account?.isArchived ?? false, isLongTerm: longTerm,
       statementAmount: hasStatement ? amount : null,
       statementPaid: hasStatement ? Math.abs(Number(stmtPaid) || 0) : null,
       statementDueDate: hasStatement && stmtDueDate ? stmtDueDate : null,
@@ -56,6 +57,10 @@ export default function AccountForm({
              onChange={(e) => setBalance(e.target.value)} className="rounded border p-2" />
       <label className="text-sm" htmlFor="currency">Currency</label>
       <input id="currency" value={currency} onChange={(e) => setCurrency(e.target.value)} className="rounded border p-2" />
+      <label className="flex items-center gap-2 text-sm">
+        <input type="checkbox" checked={longTerm} onChange={(e) => setLongTerm(e.target.checked)} />
+        Long-term (e.g. super, HECS)
+      </label>
       {type === 'credit' && (
         <>
           <label className="text-sm" htmlFor="statementAmount">Statement amount due</label>

@@ -104,3 +104,46 @@ test('the account being edited shows its editor in place of its row', () => {
   expect(items[0]).not.toHaveTextContent('Editing');
   expect(screen.getByRole('button', { name: /edit checking/i })).toBeInTheDocument();
 });
+
+const checking: Account = { id: 'c', name: 'Checking', type: 'checking', balance: 100, currency: 'AUD', isArchived: false, updatedAt: 0 };
+const superAcct: Account = { id: 's', name: 'Super', type: 'investment', balance: 50000, currency: 'AUD', isArchived: false, updatedAt: 0, isLongTerm: true };
+
+test('long-term accounts sit in a collapsed section', () => {
+  render(<AccountList accounts={[checking, superAcct]} onEdit={vi.fn()} onDelete={vi.fn()} longTermOpen={false} />);
+  expect(screen.getByText('Checking')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: /long-term accounts \(1\)/i })).toHaveAttribute('aria-expanded', 'false');
+  expect(screen.queryByText('Super')).not.toBeInTheDocument();
+});
+
+test('clicking the header asks to toggle', async () => {
+  const onToggle = vi.fn();
+  render(<AccountList accounts={[checking, superAcct]} onEdit={vi.fn()} onDelete={vi.fn()} onToggleLongTerm={onToggle} />);
+  await userEvent.click(screen.getByRole('button', { name: /long-term accounts/i }));
+  expect(onToggle).toHaveBeenCalledTimes(1);
+});
+
+test('open section shows long-term accounts with edit/delete', async () => {
+  const onDelete = vi.fn();
+  render(<AccountList accounts={[checking, superAcct]} onEdit={vi.fn()} onDelete={onDelete} longTermOpen />);
+  expect(screen.getByRole('button', { name: /long-term accounts/i })).toHaveAttribute('aria-expanded', 'true');
+  expect(screen.getByText('Super')).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'Delete Super' }));
+  expect(onDelete).toHaveBeenCalledWith('s');
+});
+
+test('no header without long-term accounts', () => {
+  render(<AccountList accounts={[checking]} onEdit={vi.fn()} onDelete={vi.fn()} />);
+  expect(screen.queryByRole('button', { name: /long-term accounts/i })).toBeNull();
+});
+
+test('only long-term accounts still shows the section, not the empty message', () => {
+  render(<AccountList accounts={[superAcct]} onEdit={vi.fn()} onDelete={vi.fn()} />);
+  expect(screen.getByRole('button', { name: /long-term accounts \(1\)/i })).toBeInTheDocument();
+  expect(screen.queryByText(/no accounts yet/i)).toBeNull();
+});
+
+test('editing a long-term account shows its editor in the section', () => {
+  render(<AccountList accounts={[checking, superAcct]} onEdit={vi.fn()} onDelete={vi.fn()} longTermOpen
+                      editingId="s" renderEditor={() => <p>editor-marker</p>} />);
+  expect(screen.getByText('editor-marker')).toBeInTheDocument();
+});

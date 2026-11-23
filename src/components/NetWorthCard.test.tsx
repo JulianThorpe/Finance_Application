@@ -76,3 +76,22 @@ test('says so when history fails to load', () => {
   render(<NetWorthCard accounts={[a({ balance: 100 })]} history={null} failed today={TODAY} />);
   expect(screen.getByText(/couldn't load net worth history/i)).toBeInTheDocument();
 });
+
+test('labels the all-in view', () => {
+  const { rerender } = render(<NetWorthCard accounts={[a({ balance: 1 })]} history={null} today={TODAY} includesLongTerm />);
+  expect(screen.getByRole('button', { name: /net worth \(incl\. long-term\)/i })).toBeInTheDocument();
+  rerender(<NetWorthCard accounts={[a({ balance: 1 })]} history={null} today={TODAY} />);
+  expect(screen.getByRole('button', { name: /^net worth/i })).not.toHaveTextContent(/incl/);
+});
+
+test('keeps the chosen range when switching views', async () => {
+  const everyday = [s('2026-08-01', 1000), s('2026-09-10', 1100)];
+  const all = [s('2026-08-01', 51000), s('2026-09-10', 52100)];
+  const { rerender } = render(<NetWorthCard accounts={[a({ balance: 1210 })]} history={everyday} today={TODAY} />);
+  await userEvent.click(screen.getByRole('button', { name: '1M' }));
+  expect(screen.getByText('+10.0%')).toBeInTheDocument();
+  rerender(<NetWorthCard accounts={[a({ balance: 1210 }), a({ id: 's', balance: 51000, isLongTerm: true })]}
+                         history={all} today={TODAY} includesLongTerm />);
+  // Still 1M: 52,100 → 52,210, not the All range's 51,000 → 52,210.
+  expect(screen.getByText('+0.2%')).toBeInTheDocument();
+});

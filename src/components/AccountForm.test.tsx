@@ -109,3 +109,38 @@ test('paid so far does not adjust the balance when adding a new card', async () 
   await userEvent.type(screen.getByLabelText(/paid so far/i), '100');
   expect(screen.getByLabelText(/balance/i)).toHaveValue(500);
 });
+
+const base: Account = { id: 'a', name: 'Super', type: 'investment', balance: 1000, currency: 'AUD', isArchived: false, updatedAt: 0 };
+const longTermBox = () => screen.getByRole('checkbox', { name: 'Long-term (e.g. super, HECS)' });
+
+test('long-term box is unchecked for a new account and submits false', async () => {
+  const onSubmit = vi.fn();
+  render(<AccountForm onSubmit={onSubmit} />);
+  await userEvent.type(screen.getByLabelText(/name/i), 'Wallet');
+  expect(longTermBox()).not.toBeChecked();
+  await userEvent.click(screen.getByRole('button', { name: /save/i }));
+  expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ isLongTerm: false }));
+});
+
+test('ticking long-term submits true', async () => {
+  const onSubmit = vi.fn();
+  render(<AccountForm onSubmit={onSubmit} />);
+  await userEvent.type(screen.getByLabelText(/name/i), 'Super');
+  await userEvent.click(longTermBox());
+  await userEvent.click(screen.getByRole('button', { name: /save/i }));
+  expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ isLongTerm: true }));
+});
+
+test('editing a long-term account shows the box ticked', async () => {
+  const onSubmit = vi.fn();
+  render(<AccountForm account={{ ...base, isLongTerm: true }} onSubmit={onSubmit} />);
+  expect(longTermBox()).toBeChecked();
+  await userEvent.click(longTermBox());
+  await userEvent.click(screen.getByRole('button', { name: /save/i }));
+  expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ isLongTerm: false }));
+});
+
+test('editing an account without the flag shows it unticked', () => {
+  render(<AccountForm account={base} onSubmit={vi.fn()} />);
+  expect(longTermBox()).not.toBeChecked();
+});
