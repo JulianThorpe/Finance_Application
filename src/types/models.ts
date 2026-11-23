@@ -9,6 +9,7 @@ export interface Account {
   currency: string;
   isArchived: boolean;
   updatedAt: number;    // epoch millis
+  isLongTerm?: boolean; // super, HECS etc.; missing = false: an everyday account
   // Credit cards only: current statement period tracking.
   statementAmount?: number | null;   // statement total due
   statementPaid?: number | null;     // running total paid toward it
