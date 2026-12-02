@@ -73,6 +73,7 @@ export default function AccountList({
               <span>{a.name}</span>
             </button>
             <p className="text-xs text-gray-500">{a.type}</p>
+            {a.notes && <p className="whitespace-pre-wrap text-xs text-gray-600">{a.notes}</p>}
             {a.type === 'credit' && <StatementLine account={a} today={today} onPayment={onPayment} />}
           </div>
           <div className="flex items-center gap-3">
