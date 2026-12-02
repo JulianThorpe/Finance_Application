@@ -147,3 +147,8 @@ test('editing a long-term account shows its editor in the section', () => {
                       editingId="s" renderEditor={() => <p>editor-marker</p>} />);
   expect(screen.getByText('editor-marker')).toBeInTheDocument();
 });
+
+test('shows an account note under its name', () => {
+  render(<AccountList accounts={[{ ...checking, notes: "last item paid for 'donkey kong'" }]} onEdit={vi.fn()} onDelete={vi.fn()} />);
+  expect(screen.getByText("last item paid for 'donkey kong'")).toBeInTheDocument();
+});

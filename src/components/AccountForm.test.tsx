@@ -144,3 +144,20 @@ test('editing an account without the flag shows it unticked', () => {
   render(<AccountForm account={base} onSubmit={vi.fn()} />);
   expect(longTermBox()).not.toBeChecked();
 });
+
+test('notes are saved trimmed, and an empty note saves as null', async () => {
+  const onSubmit = vi.fn();
+  render(<AccountForm onSubmit={onSubmit} />);
+  await userEvent.type(screen.getByLabelText(/name/i), 'Visa');
+  await userEvent.type(screen.getByLabelText('Notes'), "  last item paid for 'donkey kong'  ");
+  await userEvent.click(screen.getByRole('button', { name: /save/i }));
+  expect(onSubmit).toHaveBeenLastCalledWith(expect.objectContaining({ notes: "last item paid for 'donkey kong'" }));
+  await userEvent.clear(screen.getByLabelText('Notes'));
+  await userEvent.click(screen.getByRole('button', { name: /save/i }));
+  expect(onSubmit).toHaveBeenLastCalledWith(expect.objectContaining({ notes: null }));
+});
+
+test('editing shows the saved note', () => {
+  render(<AccountForm account={{ ...base, notes: 'with AustralianSuper' }} onSubmit={vi.fn()} />);
+  expect(screen.getByLabelText('Notes')).toHaveValue('with AustralianSuper');
+});
