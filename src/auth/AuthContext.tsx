@@ -1,18 +1,13 @@
 import { createContext, useEffect, useState, type ReactNode } from 'react';
-import {
-  onAuthStateChanged,
-  signInWithEmailAndPassword,
-  createUserWithEmailAndPassword,
-  signOut,
-  type User,
-} from 'firebase/auth';
+import { onAuthStateChanged, signOut, type User } from 'firebase/auth';
 import { auth } from '../firebase/config';
+import { signInWithTotp, type SignInResult } from './mfa';
 
 export interface AuthValue {
   user: User | null;
   loading: boolean;
-  signIn: (email: string, password: string) => Promise<void>;
-  signUp: (email: string, password: string) => Promise<void>;
+  // Resolves with a second step when two-factor sign-in is on. No sign-up: single-user app.
+  signIn: (email: string, password: string) => Promise<SignInResult>;
   signOutUser: () => Promise<void>;
 }
 
@@ -27,8 +22,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const value: AuthValue = {
     user,
     loading,
-    signIn: async (e, p) => { await signInWithEmailAndPassword(auth, e, p); },
-    signUp: async (e, p) => { await createUserWithEmailAndPassword(auth, e, p); },
+    signIn: (e, p) => signInWithTotp(auth, e, p),
     signOutUser: async () => { await signOut(auth); },
   };
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
