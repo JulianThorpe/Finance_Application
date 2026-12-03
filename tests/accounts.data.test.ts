@@ -90,6 +90,33 @@ describe('accounts data layer', () => {
     expect(after.statementAmount).toBe(800);
     unsub();
   });
+
+  it('paying 0.10 then 0.20 reads back as exactly 0.30 paid and 0.30 off the balance', async () => {
+    const id = await addAccount(UID, {
+      name: 'Visa', type: 'credit', balance: 1000, currency: 'AUD', isArchived: false,
+      statementAmount: 800, statementPaid: 0, statementDueDate: '2026-10-12',
+    }, db);
+    let latest: Account[] = [];
+    const unsub = subscribeAccounts(UID, (a) => { latest = a; }, db);
+    await waitFor(() => latest.find((a) => a.id === id));
+    await recordStatementPayment(UID, id, 0.1, { balance: 1000, updatedAt: Date.now() }, db);
+    await recordStatementPayment(UID, id, 0.2, { balance: 999.9, updatedAt: Date.now() }, db);
+    const after = await waitFor(() => latest.find((a) => a.id === id && a.balance < 999.85));
+    expect(after.statementPaid).toBe(0.3);
+    expect(after.balance).toBe(999.7);
+    unsub();
+  });
+
+  it('a payment amount with sub-cent noise is rounded before it is added', async () => {
+    const id = await addAccount(UID, {
+      name: 'Visa', type: 'credit', balance: 100, currency: 'AUD', isArchived: false,
+      statementAmount: 50, statementPaid: 0, statementDueDate: '2026-10-12',
+    }, db);
+    await recordStatementPayment(UID, id, 10.004, { balance: 100, updatedAt: Date.now() }, db);
+    const raw = (await getDocs(accountsCollection(UID, db))).docs[0].data();
+    expect(raw.statementPaid).toBe(10);
+    expect(raw.balance).toBe(90);
+  });
 });
 
 async function history(id: string): Promise<BalanceSnapshot[]> {
