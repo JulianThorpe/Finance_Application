@@ -51,7 +51,7 @@ export default function AccountHistoryPanel({ uid, account, today: todayOverride
                     label={`${account.name} balance ${headline}`} />
       {summary.points < 2 && (
         <p className="text-xs text-gray-500">
-          Tracking since {formatShortDate(summary.since)} — the chart fills in as your balance changes.
+          Tracking since {formatShortDate(summary.since)}. The chart fills in as your balance changes.
         </p>
       )}
     </div>

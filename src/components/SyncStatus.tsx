@@ -11,7 +11,7 @@ export default function SyncStatus() {
   }, []);
   return (
     <span className={`text-xs ${online ? 'text-green-600' : 'text-amber-600'}`}>
-      {online ? '● Online — synced' : '● Offline — changes will sync when reconnected'}
+      {online ? '● Online, synced' : '● Offline, changes will sync when reconnected'}
     </span>
   );
 }

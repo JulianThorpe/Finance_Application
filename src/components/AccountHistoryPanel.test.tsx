@@ -61,7 +61,9 @@ test('zero baseline: dollar change only, still toned', () => {
 test('single snapshot shows tracking message', () => {
   withHistory([s('2026-10-10', 500)]);
   render(<AccountHistoryPanel uid="u" account={acct({ balance: 500 })} today={TODAY} />);
-  expect(screen.getByText(new RegExp(`tracking since ${formatShortDate('2026-10-10')}`, 'i'))).toBeInTheDocument();
+  const line = screen.getByText(new RegExp(`tracking since ${formatShortDate('2026-10-10')}`, 'i'));
+  expect(line).toHaveTextContent(`Tracking since ${formatShortDate('2026-10-10')}. The chart fills in as your balance changes.`);
+  expect(line.textContent).not.toMatch(/[–—]/);
 });
 
 test('empty history seeds today from the current balance once', () => {
