@@ -32,3 +32,7 @@ dist-ssr
 
 # Harness scratch
 .claude/
+
+# Firebase admin keys, never commit
+*serviceAccount*.json
+*firebase-adminsdk*.json
