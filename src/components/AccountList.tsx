@@ -49,6 +49,8 @@ export default function AccountList({
   longTermOpen?: boolean; onToggleLongTerm?: () => void;
 }) {
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
+  // The account whose Delete was pressed and is waiting for Confirm or Cancel.
+  const [confirmingId, setConfirmingId] = useState<string | null>(null);
   if (accounts.length === 0) return <p className="text-gray-500">No accounts yet. Add one to get started.</p>;
 
   function toggle(id: string) {
@@ -80,8 +82,20 @@ export default function AccountList({
             <span className={isLiability(a.type) ? 'text-red-600' : 'text-gray-900'}>
               {isLiability(a.type) ? '-' : ''}{a.currency} {a.balance.toFixed(2)}
             </span>
-            <button onClick={() => onEdit(a)} className="text-sm text-blue-600" aria-label={`Edit ${a.name}`}>Edit</button>
-            <button onClick={() => onDelete(a.id)} className="text-sm text-red-600" aria-label={`Delete ${a.name}`}>Delete</button>
+            {confirmingId === a.id ? (
+              <span className="flex items-center gap-2" role="group" aria-label={`Confirm deleting ${a.name}`}>
+                <span className="text-sm text-gray-700">Delete {a.name}?</span>
+                <button type="button" onClick={() => { setConfirmingId(null); onDelete(a.id); }}
+                        className="rounded bg-red-600 px-2 py-1 text-sm text-white" aria-label={`Confirm delete ${a.name}`}>Confirm</button>
+                <button type="button" onClick={() => setConfirmingId(null)} autoFocus
+                        className="rounded border px-2 py-1 text-sm" aria-label={`Cancel delete ${a.name}`}>Cancel</button>
+              </span>
+            ) : (
+              <>
+                <button onClick={() => onEdit(a)} className="text-sm text-blue-600" aria-label={`Edit ${a.name}`}>Edit</button>
+                <button onClick={() => setConfirmingId(a.id)} className="text-sm text-red-600" aria-label={`Delete ${a.name}`}>Delete</button>
+              </>
+            )}
           </div>
         </div>
         <div id={`history-${a.id}`} hidden={!open} className="mt-3">{open && renderHistory?.(a)}</div>

@@ -10,11 +10,13 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
+    "enable-totp": "node scripts/enable-totp.mjs",
     "test:rules": "firebase emulators:exec --only firestore --project demo-finance \"vitest run --config vitest.rules.config.ts tests/firestore.rules.test.ts\"",
     "test:data": "firebase emulators:exec --only firestore --project demo-finance \"vitest run --config vitest.rules.config.ts tests/accounts.data.test.ts tests/networth.data.test.ts\""
   },
   "dependencies": {
     "firebase": "^12.19.0",
+    "qrcode": "^1.5.4",
     "react": "^19.2.8",
     "react-dom": "^19.2.8"
   },
@@ -24,10 +26,12 @@
     "@testing-library/react": "^16.3.3",
     "@testing-library/user-event": "^14.6.7",
     "@types/node": "^24.13.3",
+    "@types/qrcode": "^1.5.5",
     "@types/react": "^19.2.18",
     "@types/react-dom": "^19.2.7",
     "@vitejs/plugin-react": "^6.1.1",
     "autoprefixer": "^10.6.1",
+    "firebase-admin": "^13.6.0",
     "firebase-tools": "^15.30.1",
     "jsdom": "^29.1.1",
     "oxlint": "^1.81.0",

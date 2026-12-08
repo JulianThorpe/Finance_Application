@@ -8,12 +8,25 @@ const accounts: Account[] = [
   { id: '1', name: 'Checking', type: 'checking', balance: 100, currency: 'USD', isArchived: false, updatedAt: 0 },
 ];
 
-test('renders accounts and fires delete', async () => {
+test('renders accounts and deletes only after confirming', async () => {
   const onDelete = vi.fn();
   render(<AccountList accounts={accounts} onEdit={vi.fn()} onDelete={onDelete} />);
   expect(screen.getByText('Checking')).toBeInTheDocument();
   await userEvent.click(screen.getByRole('button', { name: /delete checking/i }));
+  expect(onDelete).not.toHaveBeenCalled();
+  expect(screen.getByText(/delete checking\?/i)).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: /confirm delete checking/i }));
   expect(onDelete).toHaveBeenCalledWith('1');
+});
+
+test('cancelling a delete keeps the account', async () => {
+  const onDelete = vi.fn();
+  render(<AccountList accounts={accounts} onEdit={vi.fn()} onDelete={onDelete} />);
+  await userEvent.click(screen.getByRole('button', { name: /delete checking/i }));
+  await userEvent.click(screen.getByRole('button', { name: /cancel delete checking/i }));
+  expect(onDelete).not.toHaveBeenCalled();
+  expect(screen.queryByText(/delete checking\?/i)).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: /^delete checking$/i })).toBeInTheDocument();
 });
 
 const visa = (over: Partial<Account> = {}): Account => ({
@@ -128,6 +141,7 @@ test('open section shows long-term accounts with edit/delete', async () => {
   expect(screen.getByRole('button', { name: /long-term accounts/i })).toHaveAttribute('aria-expanded', 'true');
   expect(screen.getByText('Super')).toBeInTheDocument();
   await userEvent.click(screen.getByRole('button', { name: 'Delete Super' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Confirm delete Super' }));
   expect(onDelete).toHaveBeenCalledWith('s');
 });
 

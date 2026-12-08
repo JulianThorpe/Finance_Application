@@ -57,16 +57,19 @@ export async function updateAccount(
 
 // Atomic increments so offline/multi-device payments add up rather than overwrite.
 // The snapshot uses the balance the caller sees, since the incremented result isn't known yet.
+// Firestore adds decimals in floating point, so 0.10 + 0.20 is stored as 0.30000000000000004;
+// the amount is rounded to cents here and stored totals are rounded back on read.
 export async function recordStatementPayment(
   uid: string, id: string, amount: number, current: PriorBalance,
   database: Firestore = defaultDb, today = localToday(),
 ): Promise<void> {
+  const cents = roundCents(amount);
   const batch = writeBatch(database);
   batch.update(accountRef(uid, id, database), {
-    statementPaid: increment(amount), balance: increment(-amount), updatedAt: Date.now(),
+    statementPaid: increment(cents), balance: increment(-cents), updatedAt: Date.now(),
   });
   setPriorSnapshot(batch, uid, id, current, today, database);
-  batch.set(snapshotRef(uid, id, today, database), { date: today, balance: roundCents(current.balance - amount) });
+  batch.set(snapshotRef(uid, id, today, database), { date: today, balance: roundCents(current.balance - cents) });
   await batch.commit();
 }
 
@@ -85,6 +88,16 @@ export async function deleteAccount(uid: string, id: string, database: Firestore
   await Promise.all(commits);
 }
 
+// Increments can leave float noise in stored totals (see recordStatementPayment), so money
+// fields are rounded to whole cents on the way in. Missing and null fields are left as they are.
+export function normalizeAccount(id: string, data: Omit<Account, 'id'>): Account {
+  const cents = (n: number | null | undefined) => (typeof n === 'number' ? roundCents(n) : n);
+  return {
+    ...data, id, balance: roundCents(data.balance),
+    statementAmount: cents(data.statementAmount), statementPaid: cents(data.statementPaid),
+  };
+}
+
 export function subscribeAccounts(
   uid: string, cb: (accounts: Account[], meta: HistoryMeta) => void, database: Firestore = defaultDb,
 ): () => void {
@@ -92,7 +105,7 @@ export function subscribeAccounts(
   // Metadata changes too, so callers hear when cached data is confirmed by the server.
   return onSnapshot(q, { includeMetadataChanges: true }, (snap) => {
     cb(
-      snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Account, 'id'>) })),
+      snap.docs.map((d) => normalizeAccount(d.id, d.data() as Omit<Account, 'id'>)),
       { fromCache: snap.metadata.fromCache, hasPendingWrites: snap.metadata.hasPendingWrites },
     );
   });
