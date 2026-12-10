@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { vi, type Mock } from 'vitest';
 import Dashboard from './Dashboard';
 import { useAccounts } from '../hooks/useAccounts';
-import { updateAccount } from '../data/accounts';
+import { addAccount, updateAccount } from '../data/accounts';
 import { useNetWorthHistory } from '../hooks/useNetWorthHistory';
 import { useLongTermHistories } from '../hooks/useLongTermHistories';
 import type { Account, BalanceSnapshot } from '../types/models';
@@ -72,4 +72,35 @@ test('a new long-term account starts collapsed after the last one went', async (
   rerender(<Dashboard />);
   expect(screen.getByRole('button', { name: /long-term accounts/i })).toHaveAttribute('aria-expanded', 'false');
   expect(screen.getByText('AUD 1000.00', { selector: 'p.text-3xl' })).toBeInTheDocument();
+});
+
+// Firestore applies a write locally at once but only resolves it once the server confirms,
+// which never happens on a dropped connection. Saving must not wait for that.
+test('saving an edit closes the form without waiting for the server', async () => {
+  (updateAccount as Mock).mockReturnValueOnce(new Promise(() => {}));
+  setup([acct({})]);
+  await userEvent.click(screen.getByRole('button', { name: 'Edit Checking' }));
+  const box = screen.getByLabelText(/balance/i);
+  await userEvent.clear(box);
+  await userEvent.type(box, '1200');
+  await userEvent.click(screen.getByRole('button', { name: /save/i }));
+  expect(screen.queryByRole('button', { name: /save/i })).toBeNull();
+  expect(screen.getByRole('button', { name: 'Edit Checking' })).toBeInTheDocument();
+});
+
+test('adding an account closes the form without waiting for the server', async () => {
+  (addAccount as Mock).mockReturnValueOnce(new Promise(() => {}));
+  setup([acct({})]);
+  await userEvent.click(screen.getByRole('button', { name: /add account/i }));
+  await userEvent.type(screen.getByLabelText(/name/i), 'Savings');
+  await userEvent.click(screen.getByRole('button', { name: /save/i }));
+  expect(screen.queryByRole('button', { name: /save/i })).toBeNull();
+});
+
+test('a save the server rejects still shows an error', async () => {
+  (updateAccount as Mock).mockRejectedValueOnce(new Error('denied'));
+  setup([acct({})]);
+  await userEvent.click(screen.getByRole('button', { name: 'Edit Checking' }));
+  await userEvent.click(screen.getByRole('button', { name: /save/i }));
+  expect(await screen.findByRole('alert')).toHaveTextContent(/couldn't save/i);
 });

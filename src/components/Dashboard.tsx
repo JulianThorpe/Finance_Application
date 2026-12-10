@@ -38,22 +38,23 @@ export default function Dashboard() {
   if (longTermOpen && !hasLongTerm) setLongTermOpen(false);
   const showAll = longTermOpen && hasLongTerm;
 
-  async function handleSubmit(input: AccountInput) {
+  function handleSubmit(input: AccountInput) {
     setError(null);
-    try {
-      if (editing) {
-        // Leave an unchanged balance out so renames don't write a history snapshot. Ticking or
-        // unticking long-term does write one: the balance it held before is the starting point
-        // the everyday history subtracts, which an account with no history would otherwise lack.
-        const { balance, ...rest } = input;
-        const longTermChanged = (input.isLongTerm ?? false) !== (editing.isLongTerm ?? false);
-        if (balance === editing.balance && !longTermChanged) await updateAccount(user!.uid, editing.id, rest);
-        else await updateAccount(user!.uid, editing.id, input, undefined, undefined, editing);
-      } else await addAccount(user!.uid, input);
-      setEditing(null); setShowForm(false);
-    } catch {
-      setError("Couldn't save that account. Please try again.");
-    }
+    let write: Promise<unknown>;
+    if (editing) {
+      // Leave an unchanged balance out so renames don't write a history snapshot. Ticking or
+      // unticking long-term does write one: the balance it held before is the starting point
+      // the everyday history subtracts, which an account with no history would otherwise lack.
+      const { balance, ...rest } = input;
+      const longTermChanged = (input.isLongTerm ?? false) !== (editing.isLongTerm ?? false);
+      if (balance === editing.balance && !longTermChanged) write = updateAccount(user!.uid, editing.id, rest);
+      else write = updateAccount(user!.uid, editing.id, input, undefined, undefined, editing);
+    } else write = addAccount(user!.uid, input);
+    // Firestore shows the change on this device straight away but only resolves the write once
+    // the server confirms it, which never happens while the connection is down. So close the
+    // form now and only report a write the server actually rejects.
+    setEditing(null); setShowForm(false);
+    write.catch(() => setError("Couldn't save that account. Please try again."));
   }
 
   async function handleDelete(id: string) {
